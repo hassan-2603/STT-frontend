@@ -212,7 +212,7 @@ input:focus,button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(37,99,23
 .card h3{margin:0;font-size:16px;font-weight:700;color:var(--ink)}
 .chh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:center}
 .chh .num{font-size:20px;font-weight:800}
-.fig{position:relative;min-height:310px;margin-top:10px}
+.fig{position:relative;min-height:360px;margin-top:10px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px "IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .scroll{overflow-x:auto}
@@ -316,28 +316,53 @@ th{
 
 .chart-bar{
   display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
-  gap:8px 12px;margin-top:10px;padding:8px 10px;
+  gap:8px 12px;margin-top:10px;padding:7px 10px;
   background:#f8fafc;border:1px solid var(--line);border-radius:10px;
 }
-.chart-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.chart-tools button{
-  border:1px solid var(--line);background:#ffffff;border-radius:8px;
-  padding:5px 10px;font-size:12px;font-weight:600;min-height:30px;color:var(--ink);
+.chart-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chart-seg{
+  display:inline-flex;align-items:center;
+  background:#ffffff;border:1px solid var(--line);border-radius:8px;overflow:hidden;
 }
-.chart-tools button:hover:not(:disabled){background:var(--accbg);border-color:#bfdbfe;color:var(--acc)}
-.chart-tools button:disabled{opacity:.4;cursor:not-allowed}
-.chart-ohlc{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute)}
+.chart-seg button{
+  border:0;border-right:1px solid var(--line);background:transparent;
+  padding:5px 10px;font-size:12px;font-weight:600;min-height:30px;color:var(--mute);
+}
+.chart-seg button:last-child{border-right:0}
+.chart-seg button:hover:not(:disabled):not([aria-pressed=true]){background:#f1f5f9;color:var(--ink)}
+.chart-seg button[aria-pressed=true]{background:var(--acc);color:#ffffff}
+.chart-seg button:disabled{opacity:.38;cursor:not-allowed}
+.chart-live-btn{
+  border:1px solid #bfdbfe;background:var(--accbg);color:var(--acc);
+  border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;min-height:30px;
+}
+.chart-live-btn:hover{background:#dbeafe}
+.chart-ohlc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12px;color:var(--mute)}
+.chart-ohlc-time{
+  font-weight:700;color:var(--ink);
+  background:#e2e8f0;padding:2px 7px;border-radius:6px;font-size:11px;
+}
 .chart-ohlc b{color:var(--ink);font-weight:700}
 .chart-interactive{
-  cursor:grab;user-select:none;touch-action:none;
+  cursor:grab;user-select:none;touch-action:pan-y;
   border:1px solid var(--line);border-radius:12px;background:#ffffff;
 }
+.chart-interactive.static{cursor:crosshair}
 .chart-interactive.dragging{cursor:grabbing}
 .chart-slider-row{
-  display:flex;align-items:center;gap:10px;margin-top:10px;
-  padding:6px 10px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;
+  display:flex;align-items:center;gap:8px;margin-top:10px;
+  padding:7px 10px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;
 }
-.chart-slider{flex:1;accent-color:var(--acc);cursor:pointer;height:6px}
+.chart-nudge{
+  border:1px solid var(--line);background:#ffffff;color:var(--ink);
+  border-radius:7px;width:30px;height:28px;font-size:11px;font-weight:700;
+  display:grid;place-items:center;flex:none;
+}
+.chart-nudge:hover:not(:disabled){background:var(--accbg);border-color:#bfdbfe;color:var(--acc)}
+.chart-nudge:disabled{opacity:.35;cursor:not-allowed}
+.chart-slider{
+  flex:1;accent-color:var(--acc);cursor:pointer;height:8px;margin:0;
+}
 .chart-slider:disabled{opacity:.4;cursor:default}
 
 /* ---------- Light Fintech Modal & Login ---------- */

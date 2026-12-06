@@ -27,9 +27,15 @@ function formatTimeHmIst(iso: string): string {
   });
 }
 
-const DEFAULT_VISIBLE = 30;
-const MIN_VISIBLE = 8;
+const DEFAULT_VISIBLE = 24;
+const MIN_VISIBLE = 6;
 const MAX_VISIBLE = 120;
+const PRESETS: { label: string; count: number | 'all' }[] = [
+  { label: '15', count: 15 },
+  { label: '30', count: 30 },
+  { label: '60', count: 60 },
+  { label: 'All', count: 'all' },
+];
 
 export function PremiumChart({
   selection,
@@ -38,9 +44,11 @@ export function PremiumChart({
   expiries,
 }: PremiumChartProps) {
   const figRef = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ width: 640, height: 340 });
-  const [visibleCount, setVisibleCount] = useState(DEFAULT_VISIBLE);
-  const [panRightOffset, setPanRightOffset] = useState(0); // 0 = pinned to latest candle
+  const [size, setSize] = useState({ width: 640, height: 360 });
+  const [visibleCount, setVisibleCount] = useState<number>(DEFAULT_VISIBLE);
+  const [isFitAll, setIsFitAll] = useState(false);
+  // Continuous right offset in candles (0 = pinned to latest candle)
+  const [panRightOffset, setPanRightOffset] = useState<number>(0);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [hoverPrice, setHoverPrice] = useState<number | null>(null);
   const dragRef = useRef<{
@@ -50,9 +58,10 @@ export function PremiumChart({
   } | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  // Reset pan/zoom when switching to a different contract
+  // Reset view when switching contracts
   useEffect(() => {
     setVisibleCount(DEFAULT_VISIBLE);
+    setIsFitAll(false);
     setPanRightOffset(0);
     setHoverIdx(null);
     setHoverPrice(null);
@@ -84,26 +93,66 @@ export function PremiumChart({
   );
 
   const total = candles.length;
-  const effectiveVisible = Math.min(Math.max(visibleCount, MIN_VISIBLE), Math.max(total, MIN_VISIBLE));
+  const targetVisible = isFitAll ? Math.max(total, MIN_VISIBLE) : visibleCount;
+  const effectiveVisible = Math.min(
+    Math.max(targetVisible, MIN_VISIBLE),
+    Math.max(total, MIN_VISIBLE)
+  );
   const maxOffset = Math.max(0, total - effectiveVisible);
   const clampedOffset = Math.max(0, Math.min(panRightOffset, maxOffset));
-  const endIdx = total - clampedOffset;
-  const startIdx = Math.max(0, endIdx - effectiveVisible);
+
+  // Continuous window slice with 1-candle overscan on each edge for smooth dragging
+  const viewEndFloat = total - clampedOffset;
+  const viewStartFloat = viewEndFloat - effectiveVisible;
+  const startIdx = Math.max(0, Math.floor(viewStartFloat));
+  const endIdx = Math.min(total, Math.ceil(viewEndFloat));
   const visibleCandles = candles.slice(startIdx, endIdx);
 
   const W = size.width;
   const H = size.height;
   const L = 12;
-  const R = W < 520 ? 72 : 88;
+  const R = W < 520 ? 68 : 82;
   const T = 16;
   const B = 30;
   const iw = Math.max(10, W - L - R);
   const ih = Math.max(10, H - T - B);
 
-  // Keep candle widths comfortable regardless of how many bars exist
-  const slotCapacity = Math.max(visibleCandles.length, Math.min(effectiveVisible, 20));
-  const slotW = iw / Math.max(slotCapacity, 1);
-  const bodyW = Math.max(5, Math.min(16, slotW * 0.64));
+  // Add slight right breathing room when showing latest candle
+  const rightPadSlots = clampedOffset < 0.5 ? 1.2 : 0.4;
+  const slotW = iw / Math.max(effectiveVisible + rightPadSlots, 1);
+  const bodyW = Math.max(4, Math.min(18, slotW * 0.66));
+
+  // Attach non-passive wheel listener so zoom/pan is smooth without console warnings
+  const stateRef = useRef({ total, maxOffset, effectiveVisible });
+  stateRef.current = { total, maxOffset, effectiveVisible };
+
+  useEffect(() => {
+    const el = figRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const { total: t, maxOffset: maxOff } = stateRef.current;
+      if (t === 0) return;
+      // Horizontal swipe or Shift+Wheel pans left/right
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
+        e.preventDefault();
+        const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        const deltaBars = (raw / 60) * 2.5;
+        setPanRightOffset((prev) => Math.max(0, Math.min(maxOff, prev - deltaBars)));
+        return;
+      }
+      // Vertical wheel zooms in/out smoothly
+      e.preventDefault();
+      setIsFitAll(false);
+      const factor = e.deltaY > 0 ? 1.16 : 0.86;
+      setVisibleCount((prev) => {
+        const next = Math.round(prev * factor);
+        const stepped = next === prev ? prev + (e.deltaY > 0 ? 2 : -2) : next;
+        return Math.max(MIN_VISIBLE, Math.min(Math.max(t, MAX_VISIBLE), stepped));
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   // Price bounds for currently visible candles
   const priceBounds = useMemo(() => {
@@ -121,19 +170,23 @@ export function PremiumChart({
   }, [visibleCandles, activePosition]);
 
   const inspected =
-    hoverIdx !== null && visibleCandles[hoverIdx]
-      ? visibleCandles[hoverIdx]
+    hoverIdx !== null && candles[hoverIdx]
+      ? candles[hoverIdx]
       : candles.length > 0
         ? candles[candles.length - 1]
         : null;
+  const inspectedChange = inspected ? inspected.close - inspected.open : null;
   const firstOpen = candles.length > 0 ? candles[0].open : null;
   const latest = candles.length > 0 ? candles[candles.length - 1] : null;
   const change = latest && firstOpen !== null ? latest.close - firstOpen : null;
 
-  const zoomBy = (delta: number) => {
+  const zoomBy = (factor: number) => {
+    setIsFitAll(false);
     setVisibleCount((prev) => {
       const base = Math.min(prev, Math.max(total, MIN_VISIBLE));
-      return Math.max(MIN_VISIBLE, Math.min(MAX_VISIBLE, base + delta));
+      const next = Math.round(base * factor);
+      const stepped = next === base ? base + (factor > 1 ? 3 : -3) : next;
+      return Math.max(MIN_VISIBLE, Math.min(Math.max(total, MAX_VISIBLE), stepped));
     });
   };
 
@@ -141,32 +194,24 @@ export function PremiumChart({
     setPanRightOffset((prev) => Math.max(0, Math.min(maxOffset, prev + stepCandles)));
   };
 
-  const handleFitAll = () => {
-    setVisibleCount(Math.max(MIN_VISIBLE, Math.min(MAX_VISIBLE, total || DEFAULT_VISIBLE)));
-    setPanRightOffset(0);
-  };
-
-  const handleReset = () => {
-    setVisibleCount(DEFAULT_VISIBLE);
-    setPanRightOffset(0);
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (candles.length === 0) return;
-    e.preventDefault();
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      // Horizontal trackpad swipe -> pan smoothly
-      const step = Math.sign(e.deltaX) * 2;
-      panBy(-step);
+  const applyPreset = (count: number | 'all') => {
+    if (count === 'all') {
+      setIsFitAll(true);
+      setVisibleCount(Math.max(MIN_VISIBLE, total || DEFAULT_VISIBLE));
+      setPanRightOffset(0);
     } else {
-      // Vertical scroll -> zoom in/out
-      const step = e.deltaY > 0 ? 5 : -5;
-      zoomBy(step);
+      setIsFitAll(false);
+      setVisibleCount(count);
+      setPanRightOffset(0);
     }
   };
 
+  const jumpToLatest = () => {
+    setPanRightOffset(0);
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (candles.length === 0) return;
+    if (candles.length === 0 || maxOffset <= 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       pointerId: e.pointerId,
@@ -180,16 +225,19 @@ export function PremiumChart({
     const rect = figRef.current?.getBoundingClientRect();
     if (dragRef.current) {
       const dx = e.clientX - dragRef.current.startX;
-      const shifted = Math.round(dx / Math.max(slotW, 6));
-      setPanRightOffset(Math.max(0, Math.min(maxOffset, dragRef.current.startOffset + shifted)));
+      // Continuous smooth pixel-to-bar panning
+      const shifted = dx / Math.max(slotW, 4);
+      setPanRightOffset(
+        Math.max(0, Math.min(maxOffset, dragRef.current.startOffset + shifted))
+      );
       return;
     }
-    if (!rect || visibleCandles.length === 0) return;
+    if (!rect || candles.length === 0) return;
     const relX = e.clientX - rect.left - L;
     const relY = e.clientY - rect.top;
-    const idx = Math.floor(relX / slotW);
-    if (idx >= 0 && idx < visibleCandles.length) {
-      setHoverIdx(idx);
+    const globalIdx = Math.floor(viewStartFloat + relX / slotW);
+    if (globalIdx >= startIdx && globalIdx < endIdx) {
+      setHoverIdx(globalIdx);
     } else {
       setHoverIdx(null);
     }
@@ -221,7 +269,7 @@ export function PremiumChart({
     }
 
     const { mn, mx } = priceBounds;
-    const X = (i: number) => L + slotW * (i + 0.5);
+    const X = (globalIdx: number) => L + (globalIdx - viewStartFloat + 0.5) * slotW;
     const Y = (v: number) => T + (1 - (v - mn) / Math.max(mx - mn, 0.01)) * ih;
 
     const rawStep = Math.pow(10, Math.floor(Math.log10((mx - mn) / 4 || 1)));
@@ -234,59 +282,95 @@ export function PremiumChart({
     }
 
     const nt = Math.min(visibleCandles.length, W < 520 ? 4 : 6);
-    const xTickIndices =
+    const xTickGlobals =
       nt <= 1
-        ? [0]
+        ? [startIdx]
         : Array.from({ length: nt }, (_, k) =>
-            Math.round((k / (nt - 1)) * (visibleCandles.length - 1))
+            startIdx + Math.round((k / (nt - 1)) * (visibleCandles.length - 1))
           );
 
-    const lastClose = visibleCandles[visibleCandles.length - 1].close;
+    const lastClose = candles[candles.length - 1].close;
     const lastY = Y(lastClose);
 
     return (
       <>
+        <defs>
+          <clipPath id="chartPlotClip">
+            <rect x={L} y={T - 4} width={iw} height={ih + 8} />
+          </clipPath>
+        </defs>
+
+        {/* Horizontal price grid + right axis */}
         {yTicks.map((v) => (
           <g key={v}>
-            <line x1={L} x2={L + iw} y1={Y(v)} y2={Y(v)} stroke="var(--line)" />
+            <line x1={L} x2={L + iw} y1={Y(v)} y2={Y(v)} stroke="var(--line)" strokeOpacity="0.85" />
             <text x={L + iw + 8} y={Y(v) + 4} fill="var(--mute)">
               {v.toFixed(nice < 1 ? 1 : 0)}
             </text>
           </g>
         ))}
 
-        {/* 5-minute OHLC candlesticks */}
-        {visibleCandles.map((c, idx) => {
-          const cx = X(idx);
-          const isBull = c.close >= c.open;
-          const color = isBull ? 'var(--up)' : 'var(--dn)';
-          const yHigh = Y(c.high);
-          const yLow = Y(c.low);
-          const yTop = Y(Math.max(c.open, c.close));
-          const yBot = Y(Math.min(c.open, c.close));
-          const bodyH = Math.max(2.5, yBot - yTop);
+        {/* Clipped candle plot area */}
+        <g clipPath="url(#chartPlotClip)">
+          {/* Subtle highlight behind hovered candle */}
+          {hoverIdx !== null && candles[hoverIdx] ? (
+            <rect
+              x={X(hoverIdx) - slotW / 2}
+              y={T}
+              width={slotW}
+              height={ih}
+              fill="var(--acc)"
+              fillOpacity="0.06"
+            />
+          ) : null}
 
-          return (
-            <g key={`${c.ts}-${idx}`}>
-              <line
-                x1={cx}
-                x2={cx}
-                y1={yHigh}
-                y2={yLow}
-                stroke={color}
-                strokeWidth="1.6"
-              />
-              <rect
-                x={cx - bodyW / 2}
-                y={yTop}
-                width={bodyW}
-                height={bodyH}
-                fill={color}
-                rx="1.5"
-              />
-            </g>
-          );
-        })}
+          {/* 5-minute OHLC candlesticks */}
+          {visibleCandles.map((c, localIdx) => {
+            const gIdx = startIdx + localIdx;
+            const cx = X(gIdx);
+            const isBull = c.close >= c.open;
+            const color = isBull ? 'var(--up)' : 'var(--dn)';
+            const yHigh = Y(c.high);
+            const yLow = Y(c.low);
+            const yTop = Y(Math.max(c.open, c.close));
+            const yBot = Y(Math.min(c.open, c.close));
+            const bodyH = Math.max(2.5, yBot - yTop);
+
+            return (
+              <g key={`${c.ts}-${gIdx}`}>
+                <line
+                  x1={cx}
+                  x2={cx}
+                  y1={yHigh}
+                  y2={yLow}
+                  stroke={color}
+                  strokeWidth="1.6"
+                />
+                <rect
+                  x={cx - bodyW / 2}
+                  y={yTop}
+                  width={bodyW}
+                  height={bodyH}
+                  fill={color}
+                  rx="1.5"
+                />
+              </g>
+            );
+          })}
+
+          {/* Crosshair vertical line */}
+          {hoverIdx !== null && candles[hoverIdx] ? (
+            <line
+              x1={X(hoverIdx)}
+              x2={X(hoverIdx)}
+              y1={T}
+              y2={T + ih}
+              stroke="var(--ink)"
+              strokeDasharray="3 3"
+              strokeOpacity="0.35"
+            />
+          ) : null}
+        </g>
 
         {/* Current LTP dashed line + right-axis price pill */}
         <line
@@ -316,18 +400,7 @@ export function PremiumChart({
           {lastClose.toFixed(1)}
         </text>
 
-        {/* Interactive crosshair (vertical + horizontal) */}
-        {hoverIdx !== null && visibleCandles[hoverIdx] ? (
-          <line
-            x1={X(hoverIdx)}
-            x2={X(hoverIdx)}
-            y1={T}
-            y2={T + ih}
-            stroke="var(--ink)"
-            strokeDasharray="3 3"
-            strokeOpacity="0.35"
-          />
-        ) : null}
+        {/* Crosshair horizontal price line + axis pill */}
         {hoverPrice !== null ? (
           <>
             <line
@@ -392,20 +465,30 @@ export function PremiumChart({
           </>
         ) : null}
 
-        {xTickIndices.map((idx, k) => (
-          <text
-            key={`${k}-${idx}`}
-            x={X(idx)}
-            y={H - 7}
-            textAnchor={k === 0 ? 'start' : k === xTickIndices.length - 1 ? 'end' : 'middle'}
-            fill="var(--mute)"
-          >
-            {formatTimeHmIst(visibleCandles[idx].ts)}
-          </text>
-        ))}
+        {/* Bottom time axis */}
+        {xTickGlobals.map((gIdx, k) => {
+          const c = candles[gIdx];
+          if (!c) return null;
+          const xPos = Math.max(L + 16, Math.min(L + iw - 16, X(gIdx)));
+          return (
+            <text
+              key={`${k}-${gIdx}`}
+              x={xPos}
+              y={H - 7}
+              textAnchor={k === 0 ? 'start' : k === xTickGlobals.length - 1 ? 'end' : 'middle'}
+              fill="var(--mute)"
+            >
+              {formatTimeHmIst(c.ts)}
+            </text>
+          );
+        })}
       </>
     );
   };
+
+  const sliderSteps = Math.max(0, Math.round(maxOffset * 10));
+  const sliderValue = Math.max(0, Math.min(sliderSteps, Math.round((maxOffset - clampedOffset) * 10)));
+  const isScrolledBack = clampedOffset > 0.25;
 
   return (
     <section className="card">
@@ -431,62 +514,64 @@ export function PremiumChart({
         </span>
       </div>
 
-      {/* Clean, clearly labeled chart navigation toolbar */}
+      {/* Simple, uncluttered chart toolbar: Range presets + Zoom + Live jump + OHLC readout */}
       <div className="chart-bar">
         <div className="chart-tools">
-          <button
-            type="button"
-            onClick={() => panBy(5)}
-            disabled={clampedOffset >= maxOffset}
-            title="Slide left to older candles"
-          >
-            ◀ Older
-          </button>
-          <button
-            type="button"
-            onClick={() => panBy(-5)}
-            disabled={clampedOffset <= 0}
-            title="Slide right to newer candles"
-          >
-            Newer ▶
-          </button>
-          <button
-            type="button"
-            onClick={() => zoomBy(-6)}
-            disabled={effectiveVisible <= MIN_VISIBLE || total === 0}
-            title="Zoom in (fewer, wider candles)"
-          >
-            Zoom +
-          </button>
-          <button
-            type="button"
-            onClick={() => zoomBy(6)}
-            disabled={effectiveVisible >= Math.max(total, MIN_VISIBLE) || total === 0}
-            title="Zoom out (more candles)"
-          >
-            Zoom −
-          </button>
-          <button
-            type="button"
-            onClick={handleFitAll}
-            disabled={total === 0}
-            title="Fit entire session in view"
-          >
-            Fit All
-          </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            disabled={total === 0}
-            title="Reset zoom and jump to latest candle"
-          >
-            Latest
-          </button>
+          <div className="chart-seg" role="group" aria-label="Visible bars">
+            {PRESETS.map((p) => {
+              const active =
+                p.count === 'all' ? isFitAll : !isFitAll && visibleCount === p.count;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={total === 0}
+                  onClick={() => applyPreset(p.count)}
+                  title={p.count === 'all' ? 'Show entire session' : `Show last ${p.count} candles`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="chart-seg" role="group" aria-label="Zoom">
+            <button
+              type="button"
+              onClick={() => zoomBy(0.75)}
+              disabled={effectiveVisible <= MIN_VISIBLE || total === 0}
+              title="Zoom in"
+              aria-label="Zoom in"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={() => zoomBy(1.33)}
+              disabled={effectiveVisible >= Math.max(total, MIN_VISIBLE) || total === 0}
+              title="Zoom out"
+              aria-label="Zoom out"
+            >
+              −
+            </button>
+          </div>
+
+          {isScrolledBack ? (
+            <button
+              type="button"
+              className="chart-live-btn"
+              onClick={jumpToLatest}
+              title="Jump back to the latest candle"
+            >
+              Latest ⏭
+            </button>
+          ) : null}
         </div>
 
         {inspected ? (
           <div className="chart-ohlc num">
-            <span>{formatTimeHmIst(inspected.ts)}</span>
+            <span className="chart-ohlc-time">{formatTimeHmIst(inspected.ts)}</span>
             <span>
               O <b>{formatPrice(inspected.open)}</b>
             </span>
@@ -497,17 +582,19 @@ export function PremiumChart({
               L <b className="dn">{formatPrice(inspected.low)}</b>
             </span>
             <span>
-              C <b>{formatPrice(inspected.close)}</b>
+              C{' '}
+              <b className={inspectedChange !== null && inspectedChange >= 0 ? 'up' : 'dn'}>
+                {formatPrice(inspected.close)}
+              </b>
             </span>
           </div>
         ) : null}
       </div>
 
       <div
-        className={`fig chart-interactive${dragging ? ' dragging' : ''}`}
+        className={`fig chart-interactive${dragging ? ' dragging' : ''}${maxOffset <= 0 ? ' static' : ''}`}
         id="fig"
         ref={figRef}
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -516,40 +603,64 @@ export function PremiumChart({
           setHoverIdx(null);
           setHoverPrice(null);
         }}
-        onDoubleClick={handleFitAll}
+        onDoubleClick={() => applyPreset('all')}
       >
         <svg id="chart" role="img" aria-label="5-minute candlestick chart">
           {renderSvgContent()}
         </svg>
       </div>
 
-      {/* Smooth horizontal timeline slider for effortless left/right sliding */}
+      {/* Effortless horizontal scrollbar / timeline slider with arrow nudges */}
       {total > 0 ? (
         <div className="chart-slider-row">
-          <span className="note num">
-            {visibleCandles.length > 0 ? formatTimeHmIst(visibleCandles[0].ts) : ''}
-          </span>
-          <input
-            type="range"
-            className="chart-slider"
-            min={0}
-            max={maxOffset}
-            value={maxOffset - clampedOffset}
-            disabled={maxOffset === 0}
-            aria-label="Slide candlestick chart timeline"
-            onChange={(e) => {
-              const sliderVal = Number(e.target.value);
-              setPanRightOffset(Math.max(0, Math.min(maxOffset, maxOffset - sliderVal)));
-            }}
-          />
-          <span className="note num">
-            {visibleCandles.length > 0
-              ? formatTimeHmIst(visibleCandles[visibleCandles.length - 1].ts)
-              : ''}
-          </span>
-          <span className="note num">
-            ({visibleCandles.length}/{total} bars)
-          </span>
+          {maxOffset > 0 ? (
+            <>
+              <button
+                type="button"
+                className="chart-nudge"
+                onClick={() => panBy(Math.max(3, Math.round(effectiveVisible * 0.25)))}
+                disabled={clampedOffset >= maxOffset}
+                title="Slide left to earlier candles"
+                aria-label="Slide left"
+              >
+                ◀
+              </button>
+              <span className="note num">
+                {visibleCandles.length > 0 ? formatTimeHmIst(visibleCandles[0].ts) : ''}
+              </span>
+              <input
+                type="range"
+                className="chart-slider"
+                min={0}
+                max={sliderSteps}
+                value={sliderValue}
+                aria-label="Slide candlestick chart timeline"
+                onChange={(e) => {
+                  const v = Number(e.target.value) / 10;
+                  setPanRightOffset(Math.max(0, Math.min(maxOffset, maxOffset - v)));
+                }}
+              />
+              <span className="note num">
+                {visibleCandles.length > 0
+                  ? formatTimeHmIst(visibleCandles[visibleCandles.length - 1].ts)
+                  : ''}
+              </span>
+              <button
+                type="button"
+                className="chart-nudge"
+                onClick={() => panBy(-Math.max(3, Math.round(effectiveVisible * 0.25)))}
+                disabled={clampedOffset <= 0}
+                title="Slide right to newer candles"
+                aria-label="Slide right"
+              >
+                ▶
+              </button>
+            </>
+          ) : (
+            <span className="note">
+              Showing all {total} candles · Scroll or click <b>+</b> to zoom in and pan
+            </span>
+          )}
         </div>
       ) : null}
 
