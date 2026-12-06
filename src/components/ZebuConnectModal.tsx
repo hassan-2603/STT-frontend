@@ -7,7 +7,13 @@ import {
   setMarketSource,
   syncInstruments,
 } from '../services/api';
-import type { BrokerStatus, DataSourceMode, MarketSourceState } from '../types/scanner';
+import type {
+  BrokerStatus,
+  DataSourceMode,
+  MarketSourceState,
+  TradingMode,
+  TradingModeState,
+} from '../types/scanner';
 
 const SOURCE_OPTIONS: readonly { mode: DataSourceMode; label: string }[] = [
   { mode: 'auto', label: 'Auto' },
@@ -20,6 +26,8 @@ interface ZebuConnectModalProps {
   initialSection?: 'feed' | 'zebu';
   broker: BrokerStatus;
   source?: MarketSourceState;
+  trading?: TradingModeState;
+  onSwitchTradingMode?: (mode: TradingMode) => void;
   onClose: () => void;
   onStatusChanged: () => void;
 }
@@ -29,6 +37,8 @@ export function ZebuConnectModal({
   initialSection = 'feed',
   broker,
   source,
+  trading,
+  onSwitchTradingMode,
   onClose,
   onStatusChanged,
 }: ZebuConnectModalProps) {
@@ -207,6 +217,25 @@ export function ZebuConnectModal({
 
         {error ? <p className="modal-msg err">{error}</p> : null}
         {info ? <p className="modal-msg ok">{info}</p> : null}
+
+        {broker.connected && trading && onSwitchTradingMode ? (
+          <div className="modal-source">
+            <span className="modal-sub">Order Execution</span>
+            <div className="seg" role="group" aria-label="Order execution mode">
+              {(['LIVE', 'PAPER'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={trading.mode === m}
+                  onClick={() => onSwitchTradingMode(m)}
+                >
+                  {m === 'LIVE' ? 'Live (Zebu)' : 'Paper'}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {broker.connected ? (
           <div className="modal-actions">

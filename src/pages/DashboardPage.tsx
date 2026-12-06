@@ -358,6 +358,8 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
         initialSection={brokerModalSection}
         broker={snapshot.broker}
         source={snapshot.source}
+        trading={snapshot.trading}
+        onSwitchTradingMode={handleSwitchTradingMode}
         onClose={() => setBrokerModalOpen(false)}
         onStatusChanged={() => {
           void refresh();
