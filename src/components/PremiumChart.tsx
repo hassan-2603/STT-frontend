@@ -94,16 +94,16 @@ export function PremiumChart({
 
   const total = candles.length;
   const targetVisible = isFitAll ? Math.max(total, MIN_VISIBLE) : visibleCount;
-  const effectiveVisible = Math.min(
-    Math.max(targetVisible, MIN_VISIBLE),
-    Math.max(total, MIN_VISIBLE)
-  );
+  const effectiveVisible =
+    total > 0
+      ? Math.min(Math.max(targetVisible, MIN_VISIBLE), Math.max(total, MIN_VISIBLE))
+      : DEFAULT_VISIBLE;
   const maxOffset = Math.max(0, total - effectiveVisible);
   const clampedOffset = Math.max(0, Math.min(panRightOffset, maxOffset));
 
-  // Continuous window slice with 1-candle overscan on each edge for smooth dragging
+  // Continuous window slice — clamp start >= 0 so few candles align cleanly from the left
   const viewEndFloat = total - clampedOffset;
-  const viewStartFloat = viewEndFloat - effectiveVisible;
+  const viewStartFloat = Math.max(0, viewEndFloat - effectiveVisible);
   const startIdx = Math.max(0, Math.floor(viewStartFloat));
   const endIdx = Math.min(total, Math.ceil(viewEndFloat));
   const visibleCandles = candles.slice(startIdx, endIdx);
@@ -118,9 +118,13 @@ export function PremiumChart({
   const ih = Math.max(10, H - T - B);
 
   // Add slight right breathing room when showing latest candle
-  const rightPadSlots = clampedOffset < 0.5 ? 1.2 : 0.4;
-  const slotW = iw / Math.max(effectiveVisible + rightPadSlots, 1);
-  const bodyW = Math.max(4, Math.min(18, slotW * 0.66));
+  const visibleSlots = Math.max(
+    Math.min(effectiveVisible, Math.max(total, MIN_VISIBLE)),
+    1
+  );
+  const rightPadSlots = clampedOffset < 0.5 ? 1.0 : 0.4;
+  const slotW = iw / Math.max(visibleSlots + rightPadSlots, 1);
+  const bodyW = Math.max(4, Math.min(20, slotW * 0.66));
 
   // Attach non-passive wheel listener so zoom/pan is smooth without console warnings
   const stateRef = useRef({ total, maxOffset, effectiveVisible });
@@ -605,7 +609,13 @@ export function PremiumChart({
         }}
         onDoubleClick={() => applyPreset('all')}
       >
-        <svg id="chart" role="img" aria-label="5-minute candlestick chart">
+        <svg
+          id="chart"
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label="5-minute candlestick chart"
+        >
           {renderSvgContent()}
         </svg>
       </div>
