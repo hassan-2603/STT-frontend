@@ -1,20 +1,20 @@
 body{margin:0}
 :root{
   color-scheme:light;
-  --bg:#f4f6fb;
+  --bg:#f4f6fa;
   --panel:#ffffff;
-  --ink:#090d16;
-  --mute:#334155;
+  --ink:#0f172a;
+  --mute:#475569;
   --line:#e2e8f0;
   --acc:#2563eb;
-  --accbg:#eef2ff;
+  --accbg:#eff6ff;
   --up:#059669;
   --upbg:#ecfdf5;
   --upbd:#a7f3d0;
   --dn:#dc2626;
   --dnbg:#fef2f2;
   --dnbd:#fecaca;
-  --held:#b45309;
+  --held:#d97706;
   --heldbg:#fffbeb;
   --heldbd:#fde68a;
   --shadow:0 1px 2px rgba(15,23,42,.04),0 6px 20px rgba(15,23,42,.035);
