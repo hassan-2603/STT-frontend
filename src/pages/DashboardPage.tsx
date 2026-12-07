@@ -5,6 +5,7 @@ import { LiveOptionChain } from '../components/LiveOptionChain';
 import { PremiumChart } from '../components/PremiumChart';
 import { RulesBar } from '../components/RulesBar';
 import { ScannerGrid } from '../components/ScannerGrid';
+import { TradeCalendarModal } from '../components/TradeCalendarModal';
 import { TradePanel } from '../components/TradePanel';
 import { ZebuConnectModal } from '../components/ZebuConnectModal';
 import { useScannerData } from '../hooks/useScannerData';
@@ -54,6 +55,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
   const [brokerModalOpen, setBrokerModalOpen] = useState(false);
   const [brokerModalSection, setBrokerModalSection] = useState<'feed' | 'zebu'>('feed');
   const [quickTradeOpen, setQuickTradeOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const [orders, setOrders] = useState<OrderBookEntry[]>([]);
   const [livePositions, setLivePositions] = useState<BrokerPositionEntry[]>([]);
@@ -426,6 +428,8 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
         }}
       />
 
+      <TradeCalendarModal open={calendarOpen} onClose={() => setCalendarOpen(false)} />
+
       <main className="band" style={{ paddingTop: 18 }}>
         <div className="wrap">
           <RulesBar
@@ -438,6 +442,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
                 : snapshot.open_positions.length
             }
             onToggleQuickTrade={() => setQuickTradeOpen((v) => !v)}
+            onOpenCalendar={() => setCalendarOpen(true)}
           />
 
           {quickTradeOpen ? (() => {

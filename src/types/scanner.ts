@@ -241,3 +241,46 @@ export interface OrderActionResponse {
   target_price?: number | null;
   target_order_id?: string | null;
 }
+
+export interface TradeCalendarDay {
+  date: string;
+  trade_count: number;
+  wins: number;
+  losses: number;
+  net_pnl: number;
+}
+
+export interface TradeCalendarMonthResponse {
+  year: number;
+  month: number;
+  total_trades: number;
+  month_pnl: number;
+  days: Record<string, TradeCalendarDay>;
+}
+
+export interface TradeHistoryItem {
+  id: number;
+  trade_date: string;
+  mode: TradingMode;
+  exchange: string;
+  trading_symbol: string;
+  underlying?: IndexName | null;
+  strike?: number | null;
+  option_type?: OptionType | null;
+  quantity: number;
+  entry_price?: number | null;
+  exit_price?: number | null;
+  close_pct?: number | null;
+  realized_pnl: number;
+  close_reason: string;
+  closed_at: string;
+}
+
+export interface TradesByDateResponse {
+  date: string;
+  total_trades: number;
+  wins: number;
+  losses: number;
+  net_pnl: number;
+  trades: TradeHistoryItem[];
+}

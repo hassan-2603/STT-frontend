@@ -8,6 +8,7 @@ interface RulesBarProps {
   showQuickTrade?: boolean;
   openCount?: number;
   onToggleQuickTrade?: () => void;
+  onOpenCalendar?: () => void;
 }
 
 export function RulesBar({
@@ -16,6 +17,7 @@ export function RulesBar({
   showQuickTrade = false,
   openCount = 0,
   onToggleQuickTrade,
+  onOpenCalendar,
 }: RulesBarProps) {
   const [t0, setT0] = useState(String(config.targets[0]));
   const [t1, setT1] = useState(String(config.targets[1]));
@@ -99,25 +101,43 @@ export function RulesBar({
           onBlur={() => commit()}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
         />
-        {onToggleQuickTrade ? (
-          <button
-            type="button"
-            className="ghost"
-            style={{
-              marginLeft: 'auto',
-              minHeight: 32,
-              padding: '5px 12px',
-              fontSize: 13,
-              fontWeight: 600,
-              borderColor: showQuickTrade ? 'var(--acc)' : undefined,
-              color: showQuickTrade ? 'var(--acc)' : undefined,
-              background: showQuickTrade ? 'var(--accbg)' : undefined,
-            }}
-            onClick={onToggleQuickTrade}
-          >
-            {showQuickTrade ? 'Hide Live Trade Panel' : 'Live Trade Panel'}
-            {openCount > 0 ? ` (${openCount})` : ''}
-          </button>
+        {onToggleQuickTrade || onOpenCalendar ? (
+          <div className="row" style={{ marginLeft: 'auto', gap: 8 }}>
+            {onOpenCalendar ? (
+              <button
+                type="button"
+                className="ghost"
+                style={{
+                  minHeight: 32,
+                  padding: '5px 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+                onClick={onOpenCalendar}
+              >
+                Trade Calendar
+              </button>
+            ) : null}
+            {onToggleQuickTrade ? (
+              <button
+                type="button"
+                className="ghost"
+                style={{
+                  minHeight: 32,
+                  padding: '5px 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  borderColor: showQuickTrade ? 'var(--acc)' : undefined,
+                  color: showQuickTrade ? '#000000' : undefined,
+                  background: showQuickTrade ? 'var(--accbg)' : undefined,
+                }}
+                onClick={onToggleQuickTrade}
+              >
+                {showQuickTrade ? 'Hide Live Trade Panel' : 'Live Trade Panel'}
+                {openCount > 0 ? ` (${openCount})` : ''}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>

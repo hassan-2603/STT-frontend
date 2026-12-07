@@ -10,6 +10,8 @@ import type {
   OrderActionResponse,
   OrderBookEntry,
   ScannerConfig,
+  TradeCalendarMonthResponse,
+  TradesByDateResponse,
   TradingMode,
   TradingModeState,
 } from '../types/scanner';
@@ -213,4 +215,19 @@ export function squareOffAll(): Promise<{ ok: boolean; mode: TradingMode; closed
 
 export function fetchAccountLimits(): Promise<AccountLimits> {
   return request<AccountLimits>('/api/v1/account/limits');
+}
+
+export function fetchTradeCalendarMonth(
+  year: number,
+  month: number
+): Promise<TradeCalendarMonthResponse> {
+  return request<TradeCalendarMonthResponse>(
+    `/api/v1/trades/calendar?year=${year}&month=${month}`
+  );
+}
+
+export function fetchTradesByDate(tradeDate: string): Promise<TradesByDateResponse> {
+  return request<TradesByDateResponse>(
+    `/api/v1/trades/by-date?trade_date=${encodeURIComponent(tradeDate)}`
+  );
 }
