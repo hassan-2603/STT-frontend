@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { HeaderBar } from '../components/HeaderBar';
 import { LiveOptionChain } from '../components/LiveOptionChain';
@@ -48,6 +48,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
   const { snapshot, wsConnected, backendError, clock, saveConfig, refresh } = useScannerData();
   const [chartSelection, setChartSelection] = useState<ChartSelection | null>(null);
   const [chartPoints, setChartPoints] = useState<ChartPoint[]>([]);
+  const chartCacheRef = useRef<Record<string, ChartPoint[]>>({});
   const [ticket, setTicket] = useState<TicketDraft | null>(null);
   const [brokerModalOpen, setBrokerModalOpen] = useState(false);
   const [brokerModalSection, setBrokerModalSection] = useState<'feed' | 'zebu'>('feed');
@@ -82,14 +83,31 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
       setChartPoints([]);
       return;
     }
+    const token = chartSelection.instrument_token;
+    const cached = chartCacheRef.current[token];
+    setChartPoints(cached ?? []);
+
     let cancelled = false;
+    let inFlight = false;
     const loadChart = () => {
-      void fetchChartHistory(chartSelection.instrument_token, '5')
+      if (inFlight) return;
+      inFlight = true;
+      void fetchChartHistory(token, '5')
         .then((pts) => {
-          if (!cancelled) setChartPoints(pts);
+          if (!cancelled) {
+            if (pts.length > 0) {
+              chartCacheRef.current[token] = pts;
+            }
+            setChartPoints(pts);
+          }
         })
         .catch(() => {
-          if (!cancelled) setChartPoints([]);
+          if (!cancelled && !chartCacheRef.current[token]) {
+            setChartPoints([]);
+          }
+        })
+        .finally(() => {
+          inFlight = false;
         });
     };
     loadChart();
