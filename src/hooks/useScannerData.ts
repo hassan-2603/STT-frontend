@@ -48,14 +48,24 @@ export function useScannerData() {
   const [backendError, setBackendError] = useState<string | null>(null);
   const [clock, setClock] = useState<Date>(() => new Date());
   const retryTimer = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
+  const failCountRef = useRef(0);
 
   const loadSnapshot = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const data = await fetchMarketSnapshot();
+      failCountRef.current = 0;
       setSnapshot(data);
       setBackendError(null);
     } catch (err) {
-      setBackendError(err instanceof Error ? err.message : 'Backend unavailable');
+      failCountRef.current += 1;
+      if (failCountRef.current >= 3) {
+        setBackendError(err instanceof Error ? err.message : 'Backend unavailable');
+      }
+    } finally {
+      inFlightRef.current = false;
     }
   }, []);
 
@@ -65,7 +75,7 @@ export function useScannerData() {
       if (document.visibilityState === 'visible') {
         void loadSnapshot();
       }
-    }, 2000);
+    }, 3000);
     return () => window.clearInterval(pollId);
   }, [loadSnapshot]);
 
@@ -85,7 +95,7 @@ export function useScannerData() {
       window.setTimeout(() => {
         refreshQueued = false;
         if (!cancelled) void loadSnapshot();
-      }, 200);
+      }, 1000);
     };
 
     const connect = () => {

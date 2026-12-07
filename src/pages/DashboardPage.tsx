@@ -55,27 +55,42 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
 
   const [orders, setOrders] = useState<OrderBookEntry[]>([]);
   const [livePositions, setLivePositions] = useState<BrokerPositionEntry[]>([]);
+  const [livePnl, setLivePnl] = useState<{ open_pnl: number; booked_pnl: number }>({
+    open_pnl: 0,
+    booked_pnl: 0,
+  });
   const [limits, setLimits] = useState<AccountLimits | null>(null);
   const [tradeBusy, setTradeBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const refreshTradingBooks = useCallback(async () => {
-    try {
-      const [ordRes, posRes, limRes] = await Promise.all([
-        fetchOrders(),
-        fetchPositions(),
-        fetchAccountLimits(),
-      ]);
-      setOrders(ordRes.orders);
-      setLivePositions(posRes.positions);
-      setLimits(limRes);
-    } catch {
-      // ignore transient errors when backend is starting
+    const [ordRes, posRes, limRes] = await Promise.allSettled([
+      fetchOrders(),
+      fetchPositions(),
+      fetchAccountLimits(),
+    ]);
+    if (ordRes.status === 'fulfilled') {
+      setOrders(ordRes.value.orders);
+    }
+    if (posRes.status === 'fulfilled') {
+      setLivePositions(posRes.value.positions);
+      setLivePnl({
+        open_pnl: posRes.value.open_pnl,
+        booked_pnl: posRes.value.booked_pnl,
+      });
+    }
+    if (limRes.status === 'fulfilled') {
+      setLimits(limRes.value);
     }
   }, []);
 
   useEffect(() => {
     void refreshTradingBooks();
+    if (!snapshot.broker.connected) return;
+    const id = window.setInterval(() => {
+      void refreshTradingBooks();
+    }, 5000);
+    return () => window.clearInterval(id);
   }, [refreshTradingBooks, snapshot.broker.connected, snapshot.trading.mode]);
 
   useEffect(() => {
@@ -235,6 +250,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
         kind: 'err',
         text: err instanceof Error ? err.message : 'Order placement failed',
       });
+      await Promise.all([refresh(), refreshTradingBooks()]);
     } finally {
       setTradeBusy(false);
     }
@@ -415,7 +431,15 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
               limits={limits}
               orders={orders}
               livePositions={livePositions}
-              pnl={snapshot.pnl}
+              pnl={
+                snapshot.trading.mode === 'LIVE'
+                  ? {
+                      open_pnl: livePnl.open_pnl,
+                      booked_pnl: livePnl.booked_pnl,
+                      open_count: livePositions.filter((p) => p.netqty !== 0).length,
+                    }
+                  : snapshot.pnl
+              }
               ticket={ticket}
               openPositions={snapshot.open_positions}
               closedPositions={snapshot.closed_positions}
