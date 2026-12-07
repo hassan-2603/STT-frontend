@@ -5,9 +5,18 @@ import type { ScannerConfig } from '../types/scanner';
 interface RulesBarProps {
   config: ScannerConfig;
   onChangeConfig: (patch: Partial<ScannerConfig>) => void;
+  showQuickTrade?: boolean;
+  openCount?: number;
+  onToggleQuickTrade?: () => void;
 }
 
-export function RulesBar({ config, onChangeConfig }: RulesBarProps) {
+export function RulesBar({
+  config,
+  onChangeConfig,
+  showQuickTrade = false,
+  openCount = 0,
+  onToggleQuickTrade,
+}: RulesBarProps) {
   const [t0, setT0] = useState(String(config.targets[0]));
   const [t1, setT1] = useState(String(config.targets[1]));
   const [t2, setT2] = useState(String(config.targets[2]));
@@ -90,6 +99,26 @@ export function RulesBar({ config, onChangeConfig }: RulesBarProps) {
           onBlur={() => commit()}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
         />
+        {onToggleQuickTrade ? (
+          <button
+            type="button"
+            className="ghost"
+            style={{
+              marginLeft: 'auto',
+              minHeight: 32,
+              padding: '5px 12px',
+              fontSize: 13,
+              fontWeight: 600,
+              borderColor: showQuickTrade ? 'var(--acc)' : undefined,
+              color: showQuickTrade ? 'var(--acc)' : undefined,
+              background: showQuickTrade ? 'var(--accbg)' : undefined,
+            }}
+            onClick={onToggleQuickTrade}
+          >
+            {showQuickTrade ? 'Hide Live Trade Panel' : 'Live Trade Panel'}
+            {openCount > 0 ? ` (${openCount})` : ''}
+          </button>
+        ) : null}
       </div>
     </div>
   );

@@ -75,6 +75,18 @@ export function TradePanel({
 }: TradePanelProps) {
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState<string>('');
+  const [orderFilter, setOrderFilter] = useState<'ALL' | 'OPEN' | 'EXECUTED'>('ALL');
+
+  const isOpenOrder = (status: string) =>
+    status === 'OPEN' || status === 'PENDING' || status === 'TRIGGER_PENDING';
+  const isExecutedOrder = (status: string) => status === 'COMPLETE' || status === 'EXECUTED';
+  const displayOrderStatus = (status: string) => (status === 'COMPLETE' ? 'EXECUTED' : status);
+
+  const filteredOrders = orders.filter((ord) => {
+    if (orderFilter === 'OPEN') return isOpenOrder(ord.status);
+    if (orderFilter === 'EXECUTED') return isExecutedOrder(ord.status);
+    return true;
+  });
 
   const ticketQty = ticket ? ticket.lots * ticket.lot_size : 0;
   const isLimitLike = ticket?.order_type === 'LIMIT' || ticket?.order_type === 'SL-LMT';
@@ -553,7 +565,28 @@ export function TradePanel({
 
       {orders.length > 0 ? (
         <div>
-          <h4>Orders ({orders.length})</h4>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+            <h4 style={{ margin: 0 }}>
+              Orders ({filteredOrders.length}
+              {orderFilter !== 'ALL' ? `/${orders.length}` : ''})
+            </h4>
+            <div className="chips" role="group" aria-label="Filter orders">
+              <button
+                type="button"
+                aria-pressed={orderFilter === 'OPEN'}
+                onClick={() => setOrderFilter((prev) => (prev === 'OPEN' ? 'ALL' : 'OPEN'))}
+              >
+                Open
+              </button>
+              <button
+                type="button"
+                aria-pressed={orderFilter === 'EXECUTED'}
+                onClick={() => setOrderFilter((prev) => (prev === 'EXECUTED' ? 'ALL' : 'EXECUTED'))}
+              >
+                Executed
+              </button>
+            </div>
+          </div>
           <div className="scroll">
             <table>
               <thead>
@@ -565,81 +598,88 @@ export function TradePanel({
                 </tr>
               </thead>
               <tbody>
-                {orders.slice(0, 12).map((ord) => {
-                  const canModify =
-                    ord.status === 'OPEN' || ord.status === 'PENDING' || ord.status === 'TRIGGER_PENDING';
-                  const isEditing = editingOrderId === ord.norenordno;
-                  return (
-                    <tr key={ord.norenordno}>
-                      <td>
-                        <b>{ord.tsym}</b>
-                        <div className="note">
-                          {ord.trantype} · {ord.prctyp} · #{ord.norenordno}
-                        </div>
-                        {ord.rejreason ? (
-                          <div className="note dn">{ord.rejreason}</div>
-                        ) : null}
-                      </td>
-                      <td className="num">
-                        {ord.fillshares}/{ord.qty}
-                      </td>
-                      <td>{ord.status}</td>
-                      <td>
-                        {canModify ? (
-                          isEditing ? (
-                            <div className="row" style={{ gap: 4 }}>
-                              <input
-                                type="number"
-                                step={0.05}
-                                style={{ width: 64, padding: '2px 4px' }}
-                                value={editPrice}
-                                onChange={(e) => setEditPrice(e.target.value)}
-                              />
-                              <button
-                                type="button"
-                                className="x"
-                                disabled={busy}
-                                onClick={() => {
-                                  const nextPx = Number(editPrice);
-                                  if (nextPx > 0) onModifyOrder(ord, nextPx);
-                                  setEditingOrderId(null);
-                                }}
-                              >
-                                Save
-                              </button>
-                            </div>
+                {filteredOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="note">
+                      No {orderFilter === 'OPEN' ? 'open' : 'executed'} orders.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredOrders.slice(0, 20).map((ord) => {
+                    const canModify = isOpenOrder(ord.status);
+                    const isEditing = editingOrderId === ord.norenordno;
+                    return (
+                      <tr key={ord.norenordno}>
+                        <td>
+                          <b>{ord.tsym}</b>
+                          <div className="note">
+                            {ord.trantype} · {ord.prctyp} · #{ord.norenordno}
+                          </div>
+                          {ord.rejreason ? (
+                            <div className="note dn">{ord.rejreason}</div>
+                          ) : null}
+                        </td>
+                        <td className="num">
+                          {ord.fillshares}/{ord.qty}
+                        </td>
+                        <td>{displayOrderStatus(ord.status)}</td>
+                        <td>
+                          {canModify ? (
+                            isEditing ? (
+                              <div className="row" style={{ gap: 4 }}>
+                                <input
+                                  type="number"
+                                  step={0.05}
+                                  style={{ width: 64, padding: '2px 4px' }}
+                                  value={editPrice}
+                                  onChange={(e) => setEditPrice(e.target.value)}
+                                />
+                                <button
+                                  type="button"
+                                  className="x"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    const nextPx = Number(editPrice);
+                                    if (nextPx > 0) onModifyOrder(ord, nextPx);
+                                    setEditingOrderId(null);
+                                  }}
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="row" style={{ gap: 4 }}>
+                                <button
+                                  type="button"
+                                  className="x"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setEditingOrderId(ord.norenordno);
+                                    setEditPrice(String(ord.prc || 0.05));
+                                  }}
+                                >
+                                  Mod
+                                </button>
+                                <button
+                                  type="button"
+                                  className="x"
+                                  disabled={busy}
+                                  onClick={() => onCancelOrder(ord.norenordno)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            )
                           ) : (
-                            <div className="row" style={{ gap: 4 }}>
-                              <button
-                                type="button"
-                                className="x"
-                                disabled={busy}
-                                onClick={() => {
-                                  setEditingOrderId(ord.norenordno);
-                                  setEditPrice(String(ord.prc || 0.05));
-                                }}
-                              >
-                                Mod
-                              </button>
-                              <button
-                                type="button"
-                                className="x"
-                                disabled={busy}
-                                onClick={() => onCancelOrder(ord.norenordno)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          )
-                        ) : (
-                          <span className="note num">
-                            {ord.avgprc > 0 ? formatPrice(ord.avgprc) : '—'}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
+                            <span className="note num">
+                              {ord.avgprc > 0 ? formatPrice(ord.avgprc) : '—'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>

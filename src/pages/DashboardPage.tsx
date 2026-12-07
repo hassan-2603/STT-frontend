@@ -20,7 +20,7 @@ import {
   squareOffAll,
   squareOffPosition,
 } from '../services/api';
-import { formatShortDate, round05 } from '../services/format';
+import { formatInr, formatPrice, formatShortDate, round05 } from '../services/format';
 import type {
   AccountLimits,
   BrokerPositionEntry,
@@ -53,6 +53,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
   const [ticket, setTicket] = useState<TicketDraft | null>(null);
   const [brokerModalOpen, setBrokerModalOpen] = useState(false);
   const [brokerModalSection, setBrokerModalSection] = useState<'feed' | 'zebu'>('feed');
+  const [quickTradeOpen, setQuickTradeOpen] = useState(false);
 
   const [orders, setOrders] = useState<OrderBookEntry[]>([]);
   const [livePositions, setLivePositions] = useState<BrokerPositionEntry[]>([]);
@@ -427,7 +428,231 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
 
       <main className="band" style={{ paddingTop: 18 }}>
         <div className="wrap">
-          <RulesBar config={snapshot.config} onChangeConfig={saveConfig} />
+          <RulesBar
+            config={snapshot.config}
+            onChangeConfig={saveConfig}
+            showQuickTrade={quickTradeOpen}
+            openCount={
+              snapshot.trading.mode === 'LIVE'
+                ? livePositions.filter((p) => p.netqty !== 0).length
+                : snapshot.open_positions.length
+            }
+            onToggleQuickTrade={() => setQuickTradeOpen((v) => !v)}
+          />
+
+          {quickTradeOpen ? (() => {
+            const isLiveMode = snapshot.trading.mode === 'LIVE';
+            const activeLiveOpen = livePositions.filter((p) => p.netqty !== 0);
+            const activeClosed = isLiveMode ? liveClosedPositions : snapshot.closed_positions;
+            const activePnl = isLiveMode
+              ? {
+                  open_pnl: livePnl.open_pnl,
+                  booked_pnl: livePnl.booked_pnl,
+                  open_count: activeLiveOpen.length,
+                }
+              : snapshot.pnl;
+
+            return (
+              <section className="card trade" style={{ marginBottom: 14 }}>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <h3 style={{ margin: 0 }}>Live trade panel</h3>
+                  <div className="row" style={{ gap: 8 }}>
+                    {activePnl.open_count > 0 ? (
+                      <button
+                        type="button"
+                        className="x"
+                        disabled={tradeBusy}
+                        onClick={() => void handleSquareOffAll()}
+                      >
+                        Square-Off All
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="ghost"
+                      style={{ minHeight: 32, padding: '5px 12px', fontSize: 13 }}
+                      onClick={() => setQuickTradeOpen(false)}
+                    >
+                      Hide
+                    </button>
+                  </div>
+                </div>
+
+                <div className="sum">
+                  <div>
+                    <span>Open P&amp;L</span>
+                    <b className={`num ${activePnl.open_pnl >= 0 ? 'up' : 'dn'}`}>
+                      {formatInr(activePnl.open_pnl)}
+                    </b>
+                  </div>
+                  <div>
+                    <span>Booked P&amp;L</span>
+                    <b className={`num ${activePnl.booked_pnl >= 0 ? 'up' : 'dn'}`}>
+                      {formatInr(activePnl.booked_pnl)}
+                    </b>
+                  </div>
+                  <div>
+                    <span>Open trades</span>
+                    <b className="num">{activePnl.open_count}</b>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+                  <div>
+                    <h4>Open positions</h4>
+                    {isLiveMode ? (
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        {activeLiveOpen.length === 0 ? (
+                          <p className="empty-msg">No open live Zebu positions.</p>
+                        ) : (
+                          activeLiveOpen.map((pos) => (
+                            <div key={`${pos.exch}-${pos.tsym}-${pos.prd}`} className="pos">
+                              <div className="pt">
+                                <b>{pos.tsym}</b>
+                                <span className="badge">
+                                  {pos.exch} · {pos.prd}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="x"
+                                  disabled={tradeBusy}
+                                  onClick={() => void handleExitLivePosition(pos)}
+                                >
+                                  Exit
+                                </button>
+                              </div>
+                              <div className="pg">
+                                <span>
+                                  Qty<b>{pos.netqty}</b>
+                                </span>
+                                <span>
+                                  Avg<b>{formatPrice(pos.netavgprc)}</b>
+                                </span>
+                                <span>
+                                  LTP<b>{formatPrice(pos.lp)}</b>
+                                </span>
+                                <span>
+                                  MTM
+                                  <b className={pos.urmtom >= 0 ? 'up' : 'dn'}>
+                                    {formatInr(pos.urmtom)}
+                                  </b>
+                                </span>
+                              </div>
+                              {pos.target_pct && pos.target_price ? (
+                                <div className="note num">
+                                  Auto-exit target <b>+{pos.target_pct}%</b> · ₹
+                                  {formatPrice(pos.target_price)}
+                                  {pos.target_order_id ? ` · #${pos.target_order_id}` : ''}
+                                </div>
+                              ) : null}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        {snapshot.open_positions.length === 0 ? (
+                          <p className="empty-msg">No open trades.</p>
+                        ) : (
+                          snapshot.open_positions.map((pos) => {
+                            const ltp = pos.ltp ?? pos.entry_price;
+                            const pl = pos.unrealized_pnl ?? (ltp - pos.entry_price) * pos.quantity;
+                            return (
+                              <div key={pos.id} className="pos">
+                                <div className="pt">
+                                  <b>
+                                    {pos.underlying} {pos.strike} {pos.option_type}
+                                  </b>
+                                  <button
+                                    type="button"
+                                    className="x"
+                                    disabled={tradeBusy}
+                                    onClick={() => void handleExitPaperPosition(pos.id)}
+                                  >
+                                    Exit
+                                  </button>
+                                </div>
+                                <div className="pg">
+                                  <span>
+                                    Qty<b>{pos.quantity}</b>
+                                  </span>
+                                  <span>
+                                    Buy<b>{formatPrice(pos.entry_price)}</b>
+                                  </span>
+                                  <span>
+                                    LTP<b>{formatPrice(ltp)}</b>
+                                  </span>
+                                  <span>
+                                    P&amp;L
+                                    <b className={pl >= 0 ? 'up' : 'dn'}>{formatInr(pl)}</b>
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4>Closed today{activeClosed.length > 0 ? ` (${activeClosed.length})` : ''}</h4>
+                    <div className="scroll">
+                      <table>
+                        <tbody>
+                          {activeClosed.length === 0 ? (
+                            <tr>
+                              <td className="note">Nothing closed yet.</td>
+                            </tr>
+                          ) : (
+                            <>
+                              <tr>
+                                <th>Option</th>
+                                <th>Closed %</th>
+                                <th>Reason</th>
+                                <th>P&amp;L</th>
+                              </tr>
+                              {activeClosed.map((c) => {
+                                const pct = c.close_pct;
+                                const label =
+                                  c.underlying && c.strike !== undefined && c.option_type
+                                    ? `${c.underlying} ${c.strike} ${c.option_type}`
+                                    : c.trading_symbol;
+                                return (
+                                  <tr key={`q-${c.mode}-${c.id}-${c.trading_symbol}`}>
+                                    <td>
+                                      <b>{label}</b>
+                                    </td>
+                                    <td
+                                      className={`num ${
+                                        pct !== null && pct !== undefined
+                                          ? pct >= 0
+                                            ? 'up'
+                                            : 'dn'
+                                          : ''
+                                      }`}
+                                    >
+                                      {pct !== null && pct !== undefined
+                                        ? `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`
+                                        : '—'}
+                                    </td>
+                                    <td>{c.close_reason}</td>
+                                    <td className={`num ${c.realized_pnl >= 0 ? 'up' : 'dn'}`}>
+                                      {formatInr(c.realized_pnl)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            );
+          })() : null}
 
           <ScannerGrid
             config={snapshot.config}
