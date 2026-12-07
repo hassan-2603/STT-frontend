@@ -95,15 +95,15 @@ export function PremiumChart({
       width: el.clientWidth || 640,
       height: 380,
       layout: {
-        background: { type: ColorType.Solid, color: '#ffffff' },
-        textColor: '#334155',
+        background: { type: ColorType.Solid, color: '#131a26' },
+        textColor: '#94a3b8',
         fontFamily: '"IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif',
         fontSize: 12,
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: '#f1f5f9' },
-        horzLines: { color: '#e2e8f0' },
+        vertLines: { color: '#1c2638' },
+        horzLines: { color: '#1e293b' },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -111,21 +111,21 @@ export function PremiumChart({
           color: '#64748b',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#0f172a',
+          labelBackgroundColor: '#2563eb',
         },
         horzLine: {
           color: '#64748b',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#0f172a',
+          labelBackgroundColor: '#2563eb',
         },
       },
       rightPriceScale: {
-        borderColor: '#e2e8f0',
+        borderColor: '#233044',
         scaleMargins: { top: 0.12, bottom: 0.12 },
       },
       timeScale: {
-        borderColor: '#e2e8f0',
+        borderColor: '#233044',
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 4,
@@ -146,11 +146,11 @@ export function PremiumChart({
     });
 
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: '#059669',
-      downColor: '#dc2626',
+      upColor: '#10b981',
+      downColor: '#ef4444',
       borderVisible: false,
-      wickUpColor: '#059669',
-      wickDownColor: '#dc2626',
+      wickUpColor: '#10b981',
+      wickDownColor: '#ef4444',
       priceFormat: {
         type: 'price',
         precision: 2,
@@ -296,7 +296,7 @@ export function PremiumChart({
           <h3 id="chName">{selection ? selection.label : 'Candlestick Chart'}</h3>
           <span
             className="badge"
-            style={{ background: 'var(--accbg)', color: 'var(--acc)', borderColor: '#bfdbfe' }}
+            style={{ background: 'var(--accbg)', color: '#60a5fa', borderColor: 'var(--accbd)' }}
           >
             5m
           </span>
@@ -386,7 +386,7 @@ export function PremiumChart({
           border: '1px solid var(--line)',
           borderRadius: 12,
           overflow: 'hidden',
-          background: '#ffffff',
+          background: '#131a26',
         }}
       >
         <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
@@ -400,7 +400,7 @@ export function PremiumChart({
               pointerEvents: 'none',
               color: 'var(--mute)',
               fontSize: 13,
-              background: 'rgba(255,255,255,0.82)',
+              background: 'rgba(19,26,38,0.86)',
               padding: 16,
               textAlign: 'center',
             }}
