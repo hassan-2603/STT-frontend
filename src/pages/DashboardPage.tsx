@@ -26,6 +26,7 @@ import type {
   BrokerPositionEntry,
   ChartPoint,
   ChartSelection,
+  ClosedPosition,
   IndexName,
   OpenPosition,
   OrderBookEntry,
@@ -55,6 +56,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
 
   const [orders, setOrders] = useState<OrderBookEntry[]>([]);
   const [livePositions, setLivePositions] = useState<BrokerPositionEntry[]>([]);
+  const [liveClosedPositions, setLiveClosedPositions] = useState<ClosedPosition[]>([]);
   const [livePnl, setLivePnl] = useState<{ open_pnl: number; booked_pnl: number }>({
     open_pnl: 0,
     booked_pnl: 0,
@@ -62,34 +64,52 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
   const [limits, setLimits] = useState<AccountLimits | null>(null);
   const [tradeBusy, setTradeBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const booksInFlightRef = useRef(false);
 
-  const refreshTradingBooks = useCallback(async () => {
-    const [ordRes, posRes, limRes] = await Promise.allSettled([
-      fetchOrders(),
-      fetchPositions(),
-      fetchAccountLimits(),
-    ]);
-    if (ordRes.status === 'fulfilled') {
-      setOrders(ordRes.value.orders);
-    }
-    if (posRes.status === 'fulfilled') {
-      setLivePositions(posRes.value.positions);
-      setLivePnl({
-        open_pnl: posRes.value.open_pnl,
-        booked_pnl: posRes.value.booked_pnl,
-      });
-    }
-    if (limRes.status === 'fulfilled') {
-      setLimits(limRes.value);
+  const refreshTradingBooks = useCallback(async (force = false) => {
+    if (booksInFlightRef.current && !force) return;
+    booksInFlightRef.current = true;
+    try {
+      const [ordRes, posRes, limRes] = await Promise.allSettled([
+        fetchOrders(),
+        fetchPositions(),
+        fetchAccountLimits(),
+      ]);
+      if (ordRes.status === 'fulfilled') {
+        setOrders(ordRes.value.orders);
+      }
+      if (posRes.status === 'fulfilled') {
+        setLivePositions(posRes.value.positions);
+        setLiveClosedPositions(posRes.value.closed_positions ?? []);
+        setLivePnl({
+          open_pnl: posRes.value.open_pnl,
+          booked_pnl: posRes.value.booked_pnl,
+        });
+      }
+      if (limRes.status === 'fulfilled') {
+        setLimits(limRes.value);
+      }
+    } finally {
+      booksInFlightRef.current = false;
     }
   }, []);
 
+  const syncAfterTradeAction = useCallback(async () => {
+    await Promise.all([refresh(), refreshTradingBooks(true)]);
+    window.setTimeout(() => {
+      void refresh();
+      void refreshTradingBooks(true);
+    }, 650);
+  }, [refresh, refreshTradingBooks]);
+
   useEffect(() => {
-    void refreshTradingBooks();
+    void refreshTradingBooks(true);
     if (!snapshot.broker.connected) return;
     const id = window.setInterval(() => {
-      void refreshTradingBooks();
-    }, 5000);
+      if (document.visibilityState === 'visible') {
+        void refreshTradingBooks();
+      }
+    }, 2000);
     return () => window.clearInterval(id);
   }, [refreshTradingBooks, snapshot.broker.connected, snapshot.trading.mode]);
 
@@ -233,9 +253,13 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
         target_pct: ticket.target_pct,
       });
       if (res.ok) {
+        const targetNote =
+          res.target_pct && res.target_price
+            ? ` · Auto-exit +${res.target_pct}% @ ₹${res.target_price.toFixed(2)}`
+            : '';
         setToast({
           kind: 'ok',
-          text: `${res.mode} order ${res.status}: #${res.norenordno || res.order_id}`,
+          text: `${res.mode} order ${res.status}: #${res.norenordno || res.order_id}${targetNote}`,
         });
         setTicket(null);
       } else {
@@ -244,13 +268,13 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
           text: `Order rejected (${res.norenordno || 'N/A'}): ${res.rejreason || res.emsg || res.status}`,
         });
       }
-      await Promise.all([refresh(), refreshTradingBooks()]);
+      await syncAfterTradeAction();
     } catch (err) {
       setToast({
         kind: 'err',
         text: err instanceof Error ? err.message : 'Order placement failed',
       });
-      await Promise.all([refresh(), refreshTradingBooks()]);
+      await syncAfterTradeAction();
     } finally {
       setTradeBusy(false);
     }
@@ -306,7 +330,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
         kind: res.ok ? 'ok' : 'err',
         text: res.ok ? `Position closed (${res.order_id})` : res.rejreason || 'Exit failed',
       });
-      await Promise.all([refresh(), refreshTradingBooks()]);
+      await syncAfterTradeAction();
     } catch (err) {
       setToast({ kind: 'err', text: err instanceof Error ? err.message : 'Exit failed' });
     } finally {
@@ -330,7 +354,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
           ? `Square-off sent for ${pos.tsym}: #${res.order_id}`
           : `Square-off rejected: ${res.rejreason || res.emsg || res.status}`,
       });
-      await Promise.all([refresh(), refreshTradingBooks()]);
+      await syncAfterTradeAction();
     } catch (err) {
       setToast({ kind: 'err', text: err instanceof Error ? err.message : 'Square-off failed' });
     } finally {
@@ -346,7 +370,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
         kind: res.ok ? 'ok' : 'err',
         text: `Squared off ${res.closed_count} position(s) in ${res.mode} mode.`,
       });
-      await Promise.all([refresh(), refreshTradingBooks()]);
+      await syncAfterTradeAction();
     } catch (err) {
       setToast({ kind: 'err', text: err instanceof Error ? err.message : 'Square-off all failed' });
     } finally {
@@ -442,7 +466,9 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
               }
               ticket={ticket}
               openPositions={snapshot.open_positions}
-              closedPositions={snapshot.closed_positions}
+              closedPositions={
+                snapshot.trading.mode === 'LIVE' ? liveClosedPositions : snapshot.closed_positions
+              }
               chartSelection={chartSelection}
               toast={toast}
               busy={tradeBusy}

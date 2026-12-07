@@ -3,6 +3,7 @@ import type {
   BrokerPositionEntry,
   BrokerStatus,
   ChartPoint,
+  ClosedPosition,
   DataSourceMode,
   MarketSnapshot,
   MarketSourceState,
@@ -185,6 +186,7 @@ export function fetchOrders(): Promise<{ mode: TradingMode; orders: OrderBookEnt
 export function fetchPositions(): Promise<{
   mode: TradingMode;
   positions: BrokerPositionEntry[];
+  closed_positions?: ClosedPosition[];
   open_pnl: number;
   booked_pnl: number;
 }> {

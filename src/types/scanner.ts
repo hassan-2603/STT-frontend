@@ -93,11 +93,15 @@ export interface ClosedPosition {
   id: number;
   mode: TradingMode;
   trading_symbol: string;
-  underlying: IndexName;
-  strike: number;
-  option_type: OptionType;
+  underlying?: IndexName;
+  strike?: number;
+  option_type?: OptionType;
+  exchange?: string;
   close_reason: string;
   realized_pnl: number;
+  entry_price?: number | null;
+  exit_price?: number | null;
+  close_pct?: number | null;
   closed_at: string;
 }
 
@@ -173,7 +177,7 @@ export interface TicketDraft {
   ltp: number;
   lot_size: number;
   lots: number;
-  target_pct: 5 | 25 | 50;
+  target_pct: 5 | 25 | 40;
   side: 'BUY' | 'SELL';
   product: 'NRML' | 'MIS';
   order_type: 'MARKET' | 'LIMIT' | 'SL-LMT' | 'SL-MKT';
@@ -209,6 +213,9 @@ export interface BrokerPositionEntry {
   lp: number;
   urmtom: number;
   rpnl: number;
+  target_pct?: number | null;
+  target_price?: number | null;
+  target_order_id?: string | null;
 }
 
 export interface AccountLimits {
@@ -230,4 +237,7 @@ export interface OrderActionResponse {
   rejreason?: string | null;
   emsg?: string | null;
   avg_fill_price?: number | null;
+  target_pct?: number | null;
+  target_price?: number | null;
+  target_order_id?: string | null;
 }

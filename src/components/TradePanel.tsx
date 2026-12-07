@@ -20,7 +20,7 @@ import type {
   TradingModeState,
 } from '../types/scanner';
 
-const TARGET_CHIPS: readonly (5 | 25 | 50)[] = [5, 25, 50];
+const TARGET_CHIPS: readonly (5 | 25 | 40)[] = [5, 25, 40];
 
 interface TradePanelProps {
   trading: TradingModeState;
@@ -43,7 +43,7 @@ interface TradePanelProps {
   onModifyOrder: (order: OrderBookEntry, newPrice: number) => void;
   onCancelOrder: (orderId: string) => void;
   onSelectPosition: (pos: OpenPosition) => void;
-  onUpdatePositionTarget: (positionId: number, targetPct: 5 | 25 | 50) => void;
+  onUpdatePositionTarget: (positionId: number, targetPct: 5 | 25 | 40) => void;
   onExitPosition: (positionId: number) => void;
   onExitLivePosition: (pos: BrokerPositionEntry) => void;
   onSquareOffAll: () => void;
@@ -390,6 +390,12 @@ export function TradePanel({
                       <b className={pos.urmtom >= 0 ? 'up' : 'dn'}>{formatInr(pos.urmtom)}</b>
                     </span>
                   </div>
+                  {pos.target_pct && pos.target_price ? (
+                    <div className="note num">
+                      Auto-exit target <b>+{pos.target_pct}%</b> · ₹{formatPrice(pos.target_price)}
+                      {pos.target_order_id ? ` · #${pos.target_order_id}` : ''}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             <p className="empty-msg" hidden={openCount > 0}>
@@ -490,6 +496,61 @@ export function TradePanel({
         )}
       </div>
 
+      <div>
+        <h4>Closed today{closedPositions.length > 0 ? ` (${closedPositions.length})` : ''}</h4>
+        <div className="scroll">
+          <table id="clist">
+            <tbody>
+              {closedPositions.length === 0 ? (
+                <tr>
+                  <td className="note">Nothing closed yet.</td>
+                </tr>
+              ) : (
+                <>
+                  <tr>
+                    <th>Option</th>
+                    <th>Closed %</th>
+                    <th>Reason</th>
+                    <th>P&amp;L</th>
+                  </tr>
+                  {closedPositions.map((c) => {
+                    const pct = c.close_pct;
+                    const label =
+                      c.underlying && c.strike !== undefined && c.option_type
+                        ? `${c.underlying} ${c.strike} ${c.option_type}`
+                        : c.trading_symbol;
+                    return (
+                      <tr key={`${c.mode}-${c.id}-${c.trading_symbol}`}>
+                        <td>
+                          <b>{label}</b>
+                        </td>
+                        <td
+                          className={`num ${
+                            pct !== null && pct !== undefined
+                              ? pct >= 0
+                                ? 'up'
+                                : 'dn'
+                              : ''
+                          }`}
+                        >
+                          {pct !== null && pct !== undefined
+                            ? `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`
+                            : '—'}
+                        </td>
+                        <td>{c.close_reason}</td>
+                        <td className={`num ${c.realized_pnl >= 0 ? 'up' : 'dn'}`}>
+                          {formatInr(c.realized_pnl)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {orders.length > 0 ? (
         <div>
           <h4>Orders ({orders.length})</h4>
@@ -504,7 +565,7 @@ export function TradePanel({
                 </tr>
               </thead>
               <tbody>
-                {orders.slice(0, 8).map((ord) => {
+                {orders.slice(0, 12).map((ord) => {
                   const canModify =
                     ord.status === 'OPEN' || ord.status === 'PENDING' || ord.status === 'TRIGGER_PENDING';
                   const isEditing = editingOrderId === ord.norenordno;
@@ -584,40 +645,6 @@ export function TradePanel({
           </div>
         </div>
       ) : null}
-
-      <div>
-        <h4>Closed today</h4>
-        <div className="scroll">
-          <table id="clist">
-            <tbody>
-              {closedPositions.length === 0 ? (
-                <tr>
-                  <td className="note">Nothing closed yet.</td>
-                </tr>
-              ) : (
-                <>
-                  <tr>
-                    <th>Option</th>
-                    <th>Reason</th>
-                    <th>P&amp;L</th>
-                  </tr>
-                  {closedPositions.slice(0, 8).map((c) => (
-                    <tr key={c.id}>
-                      <td>
-                        {c.underlying} {c.strike} {c.option_type}
-                      </td>
-                      <td>{c.close_reason}</td>
-                      <td className={`num ${c.realized_pnl >= 0 ? 'up' : 'dn'}`}>
-                        {formatInr(c.realized_pnl)}
-                      </td>
-                    </tr>
-                  ))}
-                </>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </aside>
   );
 }
