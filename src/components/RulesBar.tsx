@@ -9,6 +9,8 @@ interface RulesBarProps {
   openCount?: number;
   onToggleQuickTrade?: () => void;
   onOpenCalendar?: () => void;
+  showAuto390?: boolean;
+  onToggleAuto390?: () => void;
 }
 
 export function RulesBar({
@@ -18,6 +20,8 @@ export function RulesBar({
   openCount = 0,
   onToggleQuickTrade,
   onOpenCalendar,
+  showAuto390 = false,
+  onToggleAuto390,
 }: RulesBarProps) {
   const [t0, setT0] = useState(String(config.targets[0]));
   const [t1, setT1] = useState(String(config.targets[1]));
@@ -101,8 +105,26 @@ export function RulesBar({
           onBlur={() => commit()}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
         />
-        {onToggleQuickTrade || onOpenCalendar ? (
+        {onToggleQuickTrade || onOpenCalendar || onToggleAuto390 ? (
           <div className="row" style={{ marginLeft: 'auto', gap: 8 }}>
+            {onToggleAuto390 ? (
+              <button
+                type="button"
+                className="ghost"
+                style={{
+                  minHeight: 32,
+                  padding: '5px 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  borderColor: showAuto390 ? 'var(--acc)' : undefined,
+                  color: showAuto390 ? '#000000' : undefined,
+                  background: showAuto390 ? 'var(--accbg)' : undefined,
+                }}
+                onClick={onToggleAuto390}
+              >
+                {showAuto390 ? 'Hide NIFTY 390 Auto' : 'NIFTY 390 Auto'}
+              </button>
+            ) : null}
             {onOpenCalendar ? (
               <button
                 type="button"

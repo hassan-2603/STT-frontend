@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { HeaderBar } from '../components/HeaderBar';
 import { LiveOptionChain } from '../components/LiveOptionChain';
+import { Nifty390AutoPanel } from '../components/Nifty390AutoPanel';
 import { PremiumChart } from '../components/PremiumChart';
 import { RulesBar } from '../components/RulesBar';
 import { ScannerGrid } from '../components/ScannerGrid';
@@ -56,6 +57,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
   const [brokerModalSection, setBrokerModalSection] = useState<'feed' | 'zebu'>('feed');
   const [quickTradeOpen, setQuickTradeOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [auto390Open, setAuto390Open] = useState(false);
 
   const [orders, setOrders] = useState<OrderBookEntry[]>([]);
   const [livePositions, setLivePositions] = useState<BrokerPositionEntry[]>([]);
@@ -443,7 +445,11 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
             }
             onToggleQuickTrade={() => setQuickTradeOpen((v) => !v)}
             onOpenCalendar={() => setCalendarOpen(true)}
+            showAuto390={auto390Open}
+            onToggleAuto390={() => setAuto390Open((v) => !v)}
           />
+
+          <Nifty390AutoPanel open={auto390Open} onClose={() => setAuto390Open(false)} />
 
           {quickTradeOpen ? (() => {
             const isLiveMode = snapshot.trading.mode === 'LIVE';

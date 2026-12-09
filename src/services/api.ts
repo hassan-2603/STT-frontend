@@ -1,5 +1,6 @@
 import type {
   AccountLimits,
+  Auto390StateSnapshot,
   BrokerPositionEntry,
   BrokerStatus,
   ChartPoint,
@@ -230,4 +231,37 @@ export function fetchTradesByDate(tradeDate: string): Promise<TradesByDateRespon
   return request<TradesByDateResponse>(
     `/api/v1/trades/by-date?trade_date=${encodeURIComponent(tradeDate)}`
   );
+}
+
+export function fetchAuto390State(): Promise<Auto390StateSnapshot> {
+  return request<Auto390StateSnapshot>('/api/v1/auto-390/state');
+}
+
+export function updateAuto390Config(patch: {
+  base_lots?: number;
+  execution_mode?: TradingMode;
+  product?: 'NRML' | 'MIS';
+  freeze_qty_units?: number;
+  target_exit_cushion?: number;
+  averaging_buffer?: number;
+}): Promise<Auto390StateSnapshot> {
+  return request<Auto390StateSnapshot>('/api/v1/auto-390/config', {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+}
+
+export function startAuto390(): Promise<Auto390StateSnapshot> {
+  return request<Auto390StateSnapshot>('/api/v1/auto-390/start', { method: 'POST' });
+}
+
+export function stopAuto390(): Promise<Auto390StateSnapshot> {
+  return request<Auto390StateSnapshot>('/api/v1/auto-390/stop', { method: 'POST' });
+}
+
+export function reconcileAuto390(): Promise<{
+  reconciliation: Record<string, unknown>;
+  state: Auto390StateSnapshot;
+}> {
+  return request('/api/v1/auto-390/reconcile', { method: 'POST' });
 }

@@ -284,3 +284,93 @@ export interface TradesByDateResponse {
   net_pnl: number;
   trades: TradeHistoryItem[];
 }
+
+export interface Auto390Config {
+  enabled: boolean;
+  execution_mode: TradingMode;
+  base_lots: number;
+  product: 'NRML' | 'MIS';
+  freeze_qty_units: number;
+  target_exit_cushion: number;
+  averaging_buffer: number;
+  max_total_lots: number;
+}
+
+export interface Auto390LegState {
+  side: 'CE' | 'PE';
+  status: string;
+  averaging_stage: number;
+  stop_loss_active: boolean;
+  stop_loss_price: number;
+  selected_expiry: string | null;
+  trading_symbol: string | null;
+  strike: number | null;
+  lot_size: number;
+  tick_size: number;
+  current_premium: number | null;
+  entry_price: number | null;
+  base_lots: number;
+  current_total_lots: number;
+  current_total_qty: number;
+  avg_price: number | null;
+  theoretical_target: number | null;
+  executable_target: number | null;
+  unrealized_pnl: number;
+  active_entry_group_id: string | null;
+  active_target_group_id: string | null;
+  reconciliation_note: string | null;
+  locked_until_next_day: string | null;
+}
+
+export interface Auto390OrderItem {
+  id: number;
+  order_group_id: string;
+  side: 'CE' | 'PE';
+  purpose: string;
+  mode: TradingMode;
+  broker_order_id: string | null;
+  trading_symbol: string;
+  trantype: string;
+  order_type: string;
+  intended_qty: number;
+  filled_qty: number;
+  remaining_qty: number;
+  limit_price: number;
+  avg_fill_price: number | null;
+  status: string;
+  rejection_reason: string | null;
+  submitted_at: string;
+}
+
+export interface Auto390HistoryItem {
+  id: number;
+  trade_date: string;
+  mode: TradingMode;
+  side: 'CE' | 'PE';
+  trading_symbol: string;
+  expiry_date: string;
+  strike: number;
+  base_lots: number;
+  max_stage_reached: number;
+  total_lots: number;
+  total_qty_units: number;
+  avg_entry_price: number;
+  exit_price: number;
+  realized_pnl: number;
+  close_pct: number;
+  exit_reason: string;
+  closed_at: string;
+}
+
+export interface Auto390StateSnapshot {
+  config: Auto390Config;
+  broker_connected: boolean;
+  reconciled: boolean;
+  last_tick_at: string | null;
+  legs: {
+    CE: Auto390LegState;
+    PE: Auto390LegState;
+  };
+  orders: Auto390OrderItem[];
+  history: Auto390HistoryItem[];
+}
