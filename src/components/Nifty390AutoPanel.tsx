@@ -22,15 +22,21 @@ interface Nifty390AutoPanelProps {
 
 export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
   const [state, setState] = useState<Auto390StateSnapshot | null>(null);
-  const [baseLotsInput, setBaseLotsInput] = useState('1');
+  const [baseQtyInput, setBaseQtyInput] = useState('65');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
-  const loadState = useCallback(async () => {
+  const resolveLotSize = (snap: Auto390StateSnapshot | null): number =>
+    snap?.legs?.CE?.lot_size || snap?.legs?.PE?.lot_size || 65;
+
+  const loadState = useCallback(async (syncInput = false) => {
     try {
       const data = await fetchAuto390State();
       setState(data);
-      setBaseLotsInput(String(data.config.base_lots));
+      if (syncInput) {
+        const ls = resolveLotSize(data);
+        setBaseQtyInput(String(data.config.base_lots * ls));
+      }
     } catch (err) {
       setMsg({
         kind: 'err',
@@ -41,10 +47,10 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
 
   useEffect(() => {
     if (!open) return;
-    void loadState();
+    void loadState(true);
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void loadState();
+        void loadState(false);
       }
     }, 2500);
     return () => window.clearInterval(id);
@@ -52,17 +58,33 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
 
   if (!open) return null;
 
-  const handleSaveBaseLots = async () => {
-    const parsed = Math.max(1, parseInt(baseLotsInput, 10) || 1);
+  const lotSize = resolveLotSize(state);
+  const baseQtyUnits = (state?.config.base_lots ?? 1) * lotSize;
+
+  const handleSaveBaseQty = async () => {
+    const qty = Math.round(Number(baseQtyInput));
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setMsg({ kind: 'err', text: 'Base quantity must be a positive integer.' });
+      return;
+    }
+    if (qty % lotSize !== 0) {
+      setMsg({
+        kind: 'err',
+        text: `Base quantity ${qty} must be an exact multiple of verified NIFTY lot size (${lotSize}).`,
+      });
+      return;
+    }
+    const lots = Math.max(1, Math.round(qty / lotSize));
     setBusy(true);
     setMsg(null);
     try {
-      const updated = await updateAuto390Config({ base_lots: parsed });
+      const updated = await updateAuto390Config({ base_lots: lots });
       setState(updated);
-      setBaseLotsInput(String(updated.config.base_lots));
+      const savedQty = updated.config.base_lots * lotSize;
+      setBaseQtyInput(String(savedQty));
       setMsg({
         kind: 'ok',
-        text: `Base quantity updated to B=${parsed} lots (1B=${parsed}, 5B=${parsed * 5}, 25B=${parsed * 25}, max 31B=${parsed * 31} lots).`,
+        text: `Saved Base Qty ${savedQty} (${updated.config.base_lots} lots) · 1B=${savedQty}, 5B=${savedQty * 5}, 25B=${savedQty * 25}, Max=${savedQty * 31} units.`,
       });
     } catch (err) {
       setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Update failed' });
@@ -302,15 +324,16 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
 
           <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
             <div className="row" style={{ gap: 8 }}>
-              <label htmlFor="a390Base" style={{ fontSize: 13, fontWeight: 600 }}>
-                Base Qty (B lots):
+              <label htmlFor="a390Base" style={{ fontSize: 12, fontWeight: 600 }}>
+                Base Qty (units, lot={lotSize}):
               </label>
               <input
                 id="a390Base"
                 type="number"
-                min={1}
+                step={lotSize}
+                min={lotSize}
                 style={{
-                  width: 78,
+                  width: 84,
                   padding: '5px 8px',
                   border: '1px solid var(--line)',
                   borderRadius: 7,
@@ -318,20 +341,20 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
                   color: '#000000',
                   fontWeight: 700,
                 }}
-                value={baseLotsInput}
-                onChange={(e) => setBaseLotsInput(e.target.value)}
+                value={baseQtyInput}
+                onChange={(e) => setBaseQtyInput(e.target.value)}
               />
               <button
                 type="button"
                 className="x"
                 disabled={busy}
-                onClick={() => void handleSaveBaseLots()}
+                onClick={() => void handleSaveBaseQty()}
               >
                 Save
               </button>
-              <span className="note num">
-                1B={state.config.base_lots} · 5B={state.config.base_lots * 5} · 25B=
-                {state.config.base_lots * 25} · Max 31B={state.config.max_total_lots} lots
+              <span className="note num" style={{ fontSize: 12 }}>
+                1B: <b>{baseQtyUnits}</b> · 5B: <b>{baseQtyUnits * 5}</b> · 25B:{' '}
+                <b>{baseQtyUnits * 25}</b> · Max 31B: <b>{baseQtyUnits * 31}</b>
               </span>
             </div>
 
