@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderBar } from '../components/HeaderBar';
 import { LiveOptionChain } from '../components/LiveOptionChain';
 import { Nifty390AutoPanel } from '../components/Nifty390AutoPanel';
+import { Nifty390800Dashboard } from '../components/Nifty390800Dashboard';
 import { PremiumChart } from '../components/PremiumChart';
 import { RulesBar } from '../components/RulesBar';
 import { ScannerGrid } from '../components/ScannerGrid';
@@ -58,6 +59,7 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
   const [quickTradeOpen, setQuickTradeOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [auto390Open, setAuto390Open] = useState(false);
+  const [n390800Open, setN390800Open] = useState(false);
 
   const [orders, setOrders] = useState<OrderBookEntry[]>([]);
   const [livePositions, setLivePositions] = useState<BrokerPositionEntry[]>([]);
@@ -447,7 +449,11 @@ export function DashboardPage({ onLogout }: DashboardPageProps) {
             onOpenCalendar={() => setCalendarOpen(true)}
             showAuto390={auto390Open}
             onToggleAuto390={() => setAuto390Open((v) => !v)}
+            showN390800={n390800Open}
+            onToggleN390800={() => setN390800Open((v) => !v)}
           />
+
+          <Nifty390800Dashboard open={n390800Open} onClose={() => setN390800Open(false)} />
 
           <Nifty390AutoPanel open={auto390Open} onClose={() => setAuto390Open(false)} />
 

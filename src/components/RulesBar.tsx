@@ -11,6 +11,8 @@ interface RulesBarProps {
   onOpenCalendar?: () => void;
   showAuto390?: boolean;
   onToggleAuto390?: () => void;
+  showN390800?: boolean;
+  onToggleN390800?: () => void;
 }
 
 export function RulesBar({
@@ -22,6 +24,8 @@ export function RulesBar({
   onOpenCalendar,
   showAuto390 = false,
   onToggleAuto390,
+  showN390800 = false,
+  onToggleN390800,
 }: RulesBarProps) {
   const [t0, setT0] = useState(String(config.targets[0]));
   const [t1, setT1] = useState(String(config.targets[1]));
@@ -105,8 +109,26 @@ export function RulesBar({
           onBlur={() => commit()}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
         />
-        {onToggleQuickTrade || onOpenCalendar || onToggleAuto390 ? (
+        {onToggleQuickTrade || onOpenCalendar || onToggleAuto390 || onToggleN390800 ? (
           <div className="row" style={{ marginLeft: 'auto', gap: 8 }}>
+            {onToggleN390800 ? (
+              <button
+                type="button"
+                className="ghost"
+                style={{
+                  minHeight: 32,
+                  padding: '5px 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  borderColor: showN390800 ? 'var(--acc)' : undefined,
+                  color: showN390800 ? '#000000' : undefined,
+                  background: showN390800 ? 'var(--accbg)' : undefined,
+                }}
+                onClick={onToggleN390800}
+              >
+                {showN390800 ? 'Hide NIFTY 390 → 800' : 'NIFTY 390 → 800'}
+              </button>
+            ) : null}
             {onToggleAuto390 ? (
               <button
                 type="button"

@@ -1,6 +1,7 @@
 import type {
   AccountLimits,
   Auto390StateSnapshot,
+  N390800StateSnapshot,
   BrokerPositionEntry,
   BrokerStatus,
   ChartPoint,
@@ -264,4 +265,57 @@ export function reconcileAuto390(): Promise<{
   state: Auto390StateSnapshot;
 }> {
   return request('/api/v1/auto-390/reconcile', { method: 'POST' });
+}
+
+export function fetchN390800State(): Promise<N390800StateSnapshot> {
+  return request<N390800StateSnapshot>('/api/v1/nifty-390-800/state');
+}
+
+export function updateN390800Config(patch: {
+  base_quantity?: number;
+  execution_mode?: TradingMode;
+  product?: 'NRML' | 'MIS';
+  freeze_qty_units?: number;
+  max_capital_exposure?: number;
+  stale_quote_seconds?: number;
+}): Promise<N390800StateSnapshot> {
+  return request<N390800StateSnapshot>('/api/v1/nifty-390-800/config', {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+}
+
+export function startN390800(): Promise<N390800StateSnapshot> {
+  return request<N390800StateSnapshot>('/api/v1/nifty-390-800/start', { method: 'POST' });
+}
+
+export function stopN390800(): Promise<N390800StateSnapshot> {
+  return request<N390800StateSnapshot>('/api/v1/nifty-390-800/stop', { method: 'POST' });
+}
+
+export function setN390800KillSwitch(active: boolean): Promise<{
+  result: Record<string, unknown>;
+  state: N390800StateSnapshot;
+}> {
+  return request('/api/v1/nifty-390-800/kill-switch', {
+    method: 'POST',
+    body: JSON.stringify({ active }),
+  });
+}
+
+export function emergencyFlattenN390800(): Promise<{
+  result: Record<string, unknown>;
+  state: N390800StateSnapshot;
+}> {
+  return request('/api/v1/nifty-390-800/emergency-flatten', {
+    method: 'POST',
+    body: JSON.stringify({ confirm: true }),
+  });
+}
+
+export function reconcileN390800(): Promise<{
+  reconciliation: Record<string, unknown>;
+  state: N390800StateSnapshot;
+}> {
+  return request('/api/v1/nifty-390-800/reconcile', { method: 'POST' });
 }
