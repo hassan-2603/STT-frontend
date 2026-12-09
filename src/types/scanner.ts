@@ -365,6 +365,7 @@ export interface Auto390HistoryItem {
 export interface Auto390StateSnapshot {
   config: Auto390Config;
   broker_connected: boolean;
+  broker_user_id_masked?: string | null;
   reconciled: boolean;
   last_tick_at: string | null;
   legs: {
@@ -489,6 +490,7 @@ export interface N390800StateSnapshot {
   config: N390800Config;
   selected_expiry: string | null;
   broker_connected: boolean;
+  broker_user_id_masked?: string | null;
   ws_connected: boolean;
   reconciled: boolean;
   last_broker_sync_at: string | null;

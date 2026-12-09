@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import {
+  connectN390800Account,
+  disconnectN390800Account,
   emergencyFlattenN390800,
   fetchN390800State,
   reconcileN390800,
@@ -8,9 +10,12 @@ import {
   startN390800,
   stopN390800,
   updateN390800Config,
+  useMainAccountN390800,
+  type StrategyAccountConnectPayload,
 } from '../services/api';
 import { formatInr, formatPrice, formatShortDate } from '../services/format';
 import type { N390800LegState, N390800StateSnapshot, TradingMode } from '../types/scanner';
+import { StrategyAccountBox } from './StrategyAccountBox';
 
 interface Nifty390800DashboardProps {
   open: boolean;
@@ -189,6 +194,52 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
       });
     } catch (err) {
       setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'Flatten failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConnectAccount = async (payload: StrategyAccountConnectPayload) => {
+    setBusy(true);
+    try {
+      const res = await connectN390800Account(payload);
+      setState(res.state);
+      setNotice({
+        kind: 'ok',
+        text: `Connected dedicated Zebu account (${res.state.broker_user_id_masked ?? 'OK'}) for NIFTY 390 (₹800).`,
+      });
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'Account connection failed' });
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUseMainAccount = async () => {
+    setBusy(true);
+    try {
+      const res = await useMainAccountN390800();
+      setState(res.state);
+      setNotice({
+        kind: 'ok',
+        text: `Linked NIFTY 390 (₹800) to main website Zebu account (${res.state.broker_user_id_masked ?? 'OK'}).`,
+      });
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'Failed to link main account' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDisconnectAccount = async () => {
+    setBusy(true);
+    try {
+      const res = await disconnectN390800Account();
+      setState(res.state);
+      setNotice({ kind: 'ok', text: 'Disconnected dedicated Zebu account for NIFTY 390 (₹800).' });
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'Disconnect failed' });
     } finally {
       setBusy(false);
     }
@@ -439,6 +490,18 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
             ×
           </button>
         </div>
+      ) : null}
+
+      {state ? (
+        <StrategyAccountBox
+          strategyLabel="NIFTY 390 (₹800)"
+          connected={state.broker_connected}
+          maskedUserId={state.broker_user_id_masked}
+          busy={busy}
+          onConnect={handleConnectAccount}
+          onUseMainAccount={handleUseMainAccount}
+          onDisconnect={handleDisconnectAccount}
+        />
       ) : null}
 
       {/* Controls Bar */}

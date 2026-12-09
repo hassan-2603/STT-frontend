@@ -260,6 +260,36 @@ export function stopAuto390(): Promise<Auto390StateSnapshot> {
   return request<Auto390StateSnapshot>('/api/v1/auto-390/stop', { method: 'POST' });
 }
 
+export interface StrategyAccountConnectPayload {
+  user_id: string;
+  password: string;
+  factor2?: string;
+  totp_secret?: string;
+  vendor_code: string;
+  api_secret: string;
+  imei?: string;
+}
+
+export function connectAuto390Account(
+  payload: StrategyAccountConnectPayload
+): Promise<{ account: Record<string, unknown>; state: Auto390StateSnapshot }> {
+  return request('/api/v1/auto-390/connect-account', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function useMainAccountAuto390(): Promise<{
+  account: Record<string, unknown>;
+  state: Auto390StateSnapshot;
+}> {
+  return request('/api/v1/auto-390/use-main-account', { method: 'POST' });
+}
+
+export function disconnectAuto390Account(): Promise<{ state: Auto390StateSnapshot }> {
+  return request('/api/v1/auto-390/disconnect-account', { method: 'POST' });
+}
+
 export function reconcileAuto390(): Promise<{
   reconciliation: Record<string, unknown>;
   state: Auto390StateSnapshot;
@@ -311,6 +341,26 @@ export function emergencyFlattenN390800(): Promise<{
     method: 'POST',
     body: JSON.stringify({ confirm: true }),
   });
+}
+
+export function connectN390800Account(
+  payload: StrategyAccountConnectPayload
+): Promise<{ account: Record<string, unknown>; state: N390800StateSnapshot }> {
+  return request('/api/v1/nifty-390-800/connect-account', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function useMainAccountN390800(): Promise<{
+  account: Record<string, unknown>;
+  state: N390800StateSnapshot;
+}> {
+  return request('/api/v1/nifty-390-800/use-main-account', { method: 'POST' });
+}
+
+export function disconnectN390800Account(): Promise<{ state: N390800StateSnapshot }> {
+  return request('/api/v1/nifty-390-800/disconnect-account', { method: 'POST' });
 }
 
 export function reconcileN390800(): Promise<{

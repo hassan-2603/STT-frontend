@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
+  connectAuto390Account,
+  disconnectAuto390Account,
   fetchAuto390State,
   reconcileAuto390,
   startAuto390,
   stopAuto390,
   updateAuto390Config,
+  useMainAccountAuto390,
+  type StrategyAccountConnectPayload,
 } from '../services/api';
 import { formatInr, formatPrice, formatShortDate } from '../services/format';
 import type { Auto390LegState, Auto390StateSnapshot, TradingMode } from '../types/scanner';
+import { StrategyAccountBox } from './StrategyAccountBox';
 
 interface Nifty390AutoPanelProps {
   open: boolean;
@@ -101,6 +106,55 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
       });
     } catch (err) {
       setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Action failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConnectAccount = async (payload: StrategyAccountConnectPayload) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await connectAuto390Account(payload);
+      setState(res.state);
+      setMsg({
+        kind: 'ok',
+        text: `Connected dedicated Zebu account (${res.state.broker_user_id_masked ?? 'OK'}) for NIFTY 390 (40%).`,
+      });
+    } catch (err) {
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Account connection failed' });
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUseMainAccount = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await useMainAccountAuto390();
+      setState(res.state);
+      setMsg({
+        kind: 'ok',
+        text: `Linked NIFTY 390 (40%) to main website Zebu account (${res.state.broker_user_id_masked ?? 'OK'}).`,
+      });
+    } catch (err) {
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Failed to link main account' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDisconnectAccount = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await disconnectAuto390Account();
+      setState(res.state);
+      setMsg({ kind: 'ok', text: 'Disconnected dedicated Zebu account for NIFTY 390 (40%).' });
+    } catch (err) {
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Disconnect failed' });
     } finally {
       setBusy(false);
     }
@@ -236,6 +290,16 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
 
       {state ? (
         <>
+          <StrategyAccountBox
+            strategyLabel="NIFTY 390 (40%)"
+            connected={state.broker_connected}
+            maskedUserId={state.broker_user_id_masked}
+            busy={busy}
+            onConnect={handleConnectAccount}
+            onUseMainAccount={handleUseMainAccount}
+            onDisconnect={handleDisconnectAccount}
+          />
+
           <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
             <div className="row" style={{ gap: 8 }}>
               <label htmlFor="a390Base" style={{ fontSize: 13, fontWeight: 600 }}>
