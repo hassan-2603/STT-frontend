@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   emergencyFlattenN390800,
@@ -35,19 +35,6 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState<'trades' | 'orders' | 'events'>('trades');
-
-  const loadState = useCallback(async () => {
-    try {
-      const next = await fetchN390800State();
-      setState(next);
-      setBaseQtyInput((prev) => (prev === '' ? String(next.config.base_quantity) : prev));
-    } catch (err) {
-      setNotice({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Failed to load NIFTY 390 -> 800 state',
-      });
-    }
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -281,50 +268,50 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
           }}
         >
           <div>
-            <span className="note">Contract / Strike</span>
+            <span className="note">Strike</span>
             <div className="num" style={{ fontWeight: 700 }}>
-              {leg.trading_symbol ?? 'Scanning ₹390…'}
+              {leg.trading_symbol ?? 'Searching ₹390'}
             </div>
-            <div className="note num">{leg.strike ? `Strike ${leg.strike}` : '—'}</div>
+            <div className="note num">{leg.strike ? `${leg.strike} ${leg.side}` : '—'}</div>
           </div>
           <div>
-            <span className="note">Live Premium</span>
+            <span className="note">Premium</span>
             <div className="num" style={{ fontWeight: 700, fontSize: 14 }}>
               {leg.current_premium !== null ? `₹${formatPrice(leg.current_premium)}` : '—'}
             </div>
             <div className="note num">
-              Entry: {leg.entry_price !== null ? `₹${formatPrice(leg.entry_price)}` : '₹390.00 LMT'}
+              Entry: {leg.entry_price !== null ? `₹${formatPrice(leg.entry_price)}` : '—'}
             </div>
           </div>
           <div>
-            <span className="note">Fixed Target / SL</span>
+            <span className="note">Target / SL</span>
             <div className="num" style={{ fontWeight: 700 }}>
-              Target ₹{formatPrice(leg.target_price)}
+              Target: ₹{formatPrice(leg.target_price)}
             </div>
             <div className="note num">
-              SL ₹{formatPrice(leg.stop_loss_price)}:{' '}
-              <b>{leg.stop_loss_eligible ? 'ACTIVE' : 'Inactive (<Avg 2)'}</b>
+              SL:{' '}
+              <b>{leg.stop_loss_eligible ? `ACTIVE @ ₹${formatPrice(leg.stop_loss_price)}` : 'Inactive (Stage 2 only)'}</b>
             </div>
           </div>
 
           <div>
-            <span className="note">Quantities (Units)</span>
+            <span className="note">Lots (Qty)</span>
             <div className="num" style={{ fontWeight: 700 }}>
-              Total {leg.total_filled_qty} ({Math.round(leg.total_filled_qty / lotSize)} lots)
+              {Math.round(leg.total_filled_qty / lotSize)} ({leg.total_filled_qty})
             </div>
             <div className="note num">Initial: {leg.initial_filled_qty}</div>
           </div>
           <div>
-            <span className="note">Averaging Status</span>
+            <span className="note">Stage</span>
             <div style={{ fontWeight: 700 }}>
-              Avg 1 (₹190): {leg.first_avg_done ? 'DONE' : 'Pending'}
+              Stage {leg.second_avg_done ? 2 : leg.first_avg_done ? 1 : 0} / 2
             </div>
-            <div style={{ fontWeight: 700 }}>
-              Avg 2 (₹90): {leg.second_avg_done ? 'DONE' : 'Pending'}
+            <div className="note">
+              Avg 1: {leg.first_avg_done ? 'Done' : 'Pending'} · Avg 2: {leg.second_avg_done ? 'Done' : 'Pending'}
             </div>
           </div>
           <div>
-            <span className="note">Weighted Avg & Value</span>
+            <span className="note">Avg Price</span>
             <div className="num" style={{ fontWeight: 700 }}>
               {leg.weighted_avg_price !== null ? `₹${formatPrice(leg.weighted_avg_price)}` : '—'}
             </div>
@@ -343,13 +330,13 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
           }}
         >
           <span>
-            Unrealized P&amp;L:{' '}
+            Trade P&amp;L:{' '}
             <b className={`num ${leg.unrealized_pnl >= 0 ? 'up' : 'dn'}`}>
               {formatInr(leg.unrealized_pnl)}
             </b>
           </span>
           <span>
-            Realized Net Today:{' '}
+            Booked P&amp;L Today:{' '}
             <b className={`num ${leg.realized_pnl_today >= 0 ? 'up' : 'dn'}`}>
               {formatInr(leg.realized_pnl_today)}
             </b>
@@ -394,47 +381,34 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
       }}
     >
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <div>
-          <h3 style={{ margin: 0, fontSize: 16 }}>
-            NIFTY 390 → 800 Automated Averaging Engine
-          </h3>
-          <div className="note" style={{ marginTop: 2 }}>
-            NIFTY Only · Expiry 2 ({state?.selected_expiry ? formatShortDate(state.selected_expiry) : 'Resolving…'}) ·
-            Entry ₹390 LMT · Avg 1 ₹190 (5B) · Avg 2 ₹90 (25B) · Fixed Target ₹800 · SL ₹75 (after Avg 2) · 3:29 PM Profit Exit
-          </div>
+        <div className="row" style={{ gap: 8 }}>
+          <h3 style={{ margin: 0 }}>NIFTY 390 Auto — ₹800 Target</h3>
+          <span className="badge">
+            {cfg?.enabled ? `RUNNING · ${cfg.execution_mode}` : `STOPPED · ${cfg?.execution_mode ?? 'PAPER'}`}
+          </span>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              padding: '4px 10px',
-              borderRadius: 999,
-              background: state?.broker_connected ? '#E6F7EE' : '#FDECEC',
-              border: `1px solid ${state?.broker_connected ? '#7BC99F' : '#E08C8C'}`,
-            }}
-          >
-            Zebu: {state?.broker_connected ? 'Connected' : 'Disconnected'}
+          <span className="note">
+            Broker: <b>{state?.broker_connected ? 'Connected' : 'Disconnected'}</b>
           </span>
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              padding: '4px 10px',
-              borderRadius: 999,
-              background: state?.ws_connected ? '#E6F7EE' : '#FFF7E0',
-              border: `1px solid ${state?.ws_connected ? '#7BC99F' : '#E6BE5A'}`,
-            }}
-          >
-            WS: {state?.ws_connected ? 'Live' : 'Polling'}
-          </span>
-          <button type="button" className="ghost" style={{ minHeight: 32, padding: '4px 10px', fontSize: 12 }} disabled={busy} onClick={() => void handleReconcile()}>
+          <button type="button" className="x" disabled={busy} onClick={() => void handleReconcile()}>
             Reconcile Broker
           </button>
-          <button type="button" className="ghost" style={{ minHeight: 32, padding: '4px 10px', fontSize: 12 }} onClick={() => void loadState()}>
-            Refresh
+          <button
+            type="button"
+            className={cfg?.enabled ? 'x' : 'pri'}
+            style={{ minHeight: 32, padding: '5px 14px' }}
+            disabled={busy || !cfg}
+            onClick={() => void handleToggleRun()}
+          >
+            {cfg?.enabled ? 'Stop Automation' : 'Start Automation'}
           </button>
-          <button type="button" className="ghost" style={{ minHeight: 32, padding: '4px 10px', fontSize: 12 }} onClick={onClose}>
+          <button
+            type="button"
+            className="ghost"
+            style={{ minHeight: 32, padding: '5px 12px', fontSize: 13 }}
+            onClick={onClose}
+          >
             Hide
           </button>
         </div>
@@ -481,63 +455,26 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
           marginBottom: 12,
         }}
       >
-        <div className="row" style={{ gap: 6 }}>
-          <button
-            type="button"
-            disabled={busy || !cfg}
-            onClick={() => void handleToggleRun()}
-            style={{
-              minHeight: 34,
-              padding: '6px 14px',
-              borderRadius: 8,
-              fontWeight: 700,
-              fontSize: 13,
-              cursor: 'pointer',
-              background: cfg?.enabled ? '#FDECEC' : '#E6F7EE',
-              border: `1px solid ${cfg?.enabled ? '#D45757' : '#4CAF7A'}`,
-              color: '#000000',
-            }}
-          >
-            {cfg?.enabled ? 'Stop Strategy' : 'Start Strategy'}
-          </button>
-
-          <button
-            type="button"
-            className="ghost"
-            disabled={busy || !cfg}
-            style={{
-              minHeight: 34,
-              padding: '6px 12px',
-              fontSize: 12,
-              fontWeight: 700,
-              background: cfg?.execution_mode === 'PAPER' ? '#E3F2FD' : '#FFFFFF',
-              borderColor: cfg?.execution_mode === 'PAPER' ? '#5AA2DC' : undefined,
-            }}
-            onClick={() => void handleSwitchMode('PAPER')}
-          >
-            PAPER
-          </button>
-          <button
-            type="button"
-            className="ghost"
-            disabled={busy || !cfg}
-            style={{
-              minHeight: 34,
-              padding: '6px 12px',
-              fontSize: 12,
-              fontWeight: 700,
-              background: cfg?.execution_mode === 'LIVE' ? '#FFE8E8' : '#FFFFFF',
-              borderColor: cfg?.execution_mode === 'LIVE' ? '#D45757' : undefined,
-            }}
-            onClick={() => void handleSwitchMode('LIVE')}
-          >
-            LIVE
-          </button>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="note">Mode:</span>
+          <div className="chips">
+            {(['PAPER', 'LIVE'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={busy || !cfg}
+                aria-pressed={cfg?.execution_mode === m}
+                onClick={() => void handleSwitchMode(m)}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="row" style={{ gap: 6, fontSize: 12 }}>
           <label htmlFor="n390800-base-qty" style={{ fontWeight: 600 }}>
-            Base Qty (lot={lotSize}):
+            Base Qty (units, lot={lotSize}):
           </label>
           <input
             id="n390800-base-qty"
@@ -562,12 +499,11 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
           />
           <button
             type="button"
-            className="ghost"
-            style={{ minHeight: 32, padding: '5px 12px', fontSize: 12, fontWeight: 600 }}
+            className="x"
             disabled={busy}
             onClick={() => void handleSaveConfig()}
           >
-            Apply
+            Save
           </button>
         </div>
 
@@ -698,7 +634,7 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
               }}
               onClick={() => setActiveTab('trades')}
             >
-              Completed Trades ({state.history.length})
+              Trade History ({state.history.length})
             </button>
             <button
               type="button"
@@ -726,7 +662,7 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
               }}
               onClick={() => setActiveTab('events')}
             >
-              Audit Event Log ({state.events.length})
+              Audit Log ({state.events.length})
             </button>
           </div>
 

@@ -203,7 +203,7 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
     <section className="card trade" style={{ marginBottom: 16 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div className="row" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0 }}>NIFTY 390 Automated Averaging Strategy</h3>
+          <h3 style={{ margin: 0 }}>NIFTY 390 Auto — 40% Target</h3>
           <span className="badge">
             {state?.config.enabled ? `RUNNING · ${state.config.execution_mode}` : `STOPPED · ${state?.config.execution_mode ?? 'PAPER'}`}
           </span>
@@ -263,7 +263,7 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
                 disabled={busy}
                 onClick={() => void handleSaveBaseLots()}
               >
-                Save B
+                Save
               </button>
               <span className="note num">
                 1B={state.config.base_lots} · 5B={state.config.base_lots * 5} · 25B=
@@ -311,7 +311,7 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
             }}
           >
             <div>
-              <h4>Auto-390 Trade History ({state.history.length})</h4>
+              <h4>Trade History ({state.history.length})</h4>
               <div className="scroll" style={{ border: '1px solid var(--line)', borderRadius: 9, background: '#ffffff' }}>
                 <table>
                   <thead>
@@ -356,7 +356,7 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
             </div>
 
             <div>
-              <h4>Auto-390 Orders ({state.orders.length})</h4>
+              <h4>Orders ({state.orders.length})</h4>
               <div className="scroll" style={{ border: '1px solid var(--line)', borderRadius: 9, background: '#ffffff' }}>
                 <table>
                   <thead>

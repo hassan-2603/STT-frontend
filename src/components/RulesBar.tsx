@@ -126,7 +126,7 @@ export function RulesBar({
                 }}
                 onClick={onToggleN390800}
               >
-                {showN390800 ? 'Hide NIFTY 390 → 800' : 'NIFTY 390 → 800'}
+                {showN390800 ? 'Hide NIFTY 390 (₹800)' : 'NIFTY 390 (₹800)'}
               </button>
             ) : null}
             {onToggleAuto390 ? (
@@ -144,7 +144,7 @@ export function RulesBar({
                 }}
                 onClick={onToggleAuto390}
               >
-                {showAuto390 ? 'Hide NIFTY 390 Auto' : 'NIFTY 390 Auto'}
+                {showAuto390 ? 'Hide NIFTY 390 (40%)' : 'NIFTY 390 (40%)'}
               </button>
             ) : null}
             {onOpenCalendar ? (
