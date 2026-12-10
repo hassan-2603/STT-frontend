@@ -57,6 +57,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = await res.json();
       if (body?.message) message = body.message;
+      else if (typeof body?.detail === 'string') message = body.detail;
     } catch {
       // ignore non-JSON error body
     }

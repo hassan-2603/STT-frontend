@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   connectAuto390Account,
@@ -24,24 +24,36 @@ export function Nifty390AutoPanel({ open, onClose }: Nifty390AutoPanelProps) {
   const [state, setState] = useState<Auto390StateSnapshot | null>(null);
   const [baseQtyInput, setBaseQtyInput] = useState('65');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string; isPollErr?: boolean } | null>(null);
+  const pollFailuresRef = useRef(0);
+  const pollInFlightRef = useRef(false);
 
   const resolveLotSize = (snap: Auto390StateSnapshot | null): number =>
     snap?.legs?.CE?.lot_size || snap?.legs?.PE?.lot_size || 65;
 
   const loadState = useCallback(async (syncInput = false) => {
+    if (pollInFlightRef.current) return;
+    pollInFlightRef.current = true;
     try {
       const data = await fetchAuto390State();
+      pollFailuresRef.current = 0;
       setState(data);
+      setMsg((prev) => (prev?.isPollErr ? null : prev));
       if (syncInput) {
         const ls = resolveLotSize(data);
         setBaseQtyInput(String(data.config.base_lots * ls));
       }
     } catch (err) {
-      setMsg({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Failed to load NIFTY 390 Auto state',
-      });
+      pollFailuresRef.current += 1;
+      if (pollFailuresRef.current >= 3) {
+        setMsg({
+          kind: 'err',
+          text: err instanceof Error ? `Connection unstable (${err.message}) — retrying automatically…` : 'Connection unstable — retrying automatically…',
+          isPollErr: true,
+        });
+      }
+    } finally {
+      pollInFlightRef.current = false;
     }
   }, []);
 

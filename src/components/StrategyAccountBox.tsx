@@ -30,16 +30,20 @@ export function StrategyAccountBox({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onConnect({
-      user_id: userId.trim(),
-      password,
-      api_secret: apiSecret.trim(),
-      factor2: factor2.trim(),
-      vendor_code: vendorCode.trim(),
-    });
-    setPassword('');
-    setFactor2('');
-    setFormOpen(false);
+    try {
+      await onConnect({
+        user_id: userId.trim(),
+        password,
+        api_secret: apiSecret.trim(),
+        factor2: factor2.trim(),
+        vendor_code: vendorCode.trim(),
+      });
+      setPassword('');
+      setFactor2('');
+      setFormOpen(false);
+    } catch {
+      // Error banner is displayed by the parent dashboard
+    }
   };
 
   return (

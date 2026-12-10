@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   connectN390800Account,
@@ -38,29 +38,39 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
   const [baseQtyInput, setBaseQtyInput] = useState('65');
   const [maxExpInput, setMaxExpInput] = useState('5000000');
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string; isPollErr?: boolean } | null>(null);
   const [activeTab, setActiveTab] = useState<'trades' | 'orders' | 'events'>('trades');
+  const pollFailuresRef = useRef(0);
+  const pollInFlightRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     let first = true;
+    pollFailuresRef.current = 0;
     const sync = async () => {
+      if (pollInFlightRef.current) return;
+      pollInFlightRef.current = true;
       try {
         const next = await fetchN390800State();
+        pollFailuresRef.current = 0;
         setState(next);
+        setNotice((prev) => (prev?.isPollErr ? null : prev));
         if (first) {
           setBaseQtyInput(String(next.config.base_quantity));
           setMaxExpInput(String(Math.round(next.config.max_capital_exposure)));
           first = false;
         }
       } catch (err) {
-        if (first) {
+        pollFailuresRef.current += 1;
+        if (pollFailuresRef.current >= 3) {
           setNotice({
             kind: 'err',
-            text: err instanceof Error ? err.message : 'Failed to fetch strategy status',
+            text: err instanceof Error ? `Connection unstable (${err.message}) — retrying automatically…` : 'Connection unstable — retrying automatically…',
+            isPollErr: true,
           });
-          first = false;
         }
+      } finally {
+        pollInFlightRef.current = false;
       }
     };
     void sync();
