@@ -36,7 +36,6 @@ const STATUS_BADGE_STYLE: Record<string, { bg: string; border: string }> = {
 export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProps) {
   const [state, setState] = useState<N390800StateSnapshot | null>(null);
   const [baseQtyInput, setBaseQtyInput] = useState('65');
-  const [maxExpInput, setMaxExpInput] = useState('5000000');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string; isPollErr?: boolean } | null>(null);
   const [activeTab, setActiveTab] = useState<'trades' | 'orders' | 'events'>('trades');
@@ -57,7 +56,6 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
         setNotice((prev) => (prev?.isPollErr ? null : prev));
         if (first) {
           setBaseQtyInput(String(next.config.base_quantity));
-          setMaxExpInput(String(Math.round(next.config.max_capital_exposure)));
           first = false;
         }
       } catch (err) {
@@ -87,7 +85,6 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
 
   const handleSaveConfig = async () => {
     const qty = Math.round(Number(baseQtyInput));
-    const maxExp = Number(maxExpInput);
     if (!Number.isFinite(qty) || qty <= 0) {
       setNotice({ kind: 'err', text: 'Base quantity must be a positive integer.' });
       return;
@@ -103,11 +100,9 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
     try {
       const next = await updateN390800Config({
         base_quantity: qty,
-        max_capital_exposure: Number.isFinite(maxExp) && maxExp >= 1000 ? maxExp : undefined,
       });
       setState(next);
       setBaseQtyInput(String(next.config.base_quantity));
-      setMaxExpInput(String(Math.round(next.config.max_capital_exposure)));
       setNotice({
         kind: 'ok',
         text: `Saved Base Qty ${next.config.base_quantity} (${next.config.base_quantity / lotSize} lots) · 1B=${next.config.stage_quantities.initial}, 5B=${next.config.stage_quantities.average_1}, 25B=${next.config.stage_quantities.average_2}, Max=${next.config.stage_quantities.total} units.`,
@@ -126,7 +121,6 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
         `Switch NIFTY 390 -> 800 strategy to LIVE REAL-MONEY execution?\n\n` +
           `Base Quantity: ${cfg.base_quantity} units (${cfg.base_quantity / lotSize} lots)\n` +
           `Max Position (31B): ${cfg.stage_quantities.total} units\n` +
-          `Max Capital Exposure: ${formatInr(cfg.max_capital_exposure)}\n` +
           `Target: Fixed ₹800 | SL after Avg 2: ₹75\n\n` +
           `Paper positions will NOT transfer into LIVE mode.`
       );
@@ -558,18 +552,6 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
             onChange={(e) => setBaseQtyInput(e.target.value)}
             style={{ width: 84, padding: '5px 8px', borderRadius: 6, border: '1px solid #BBD7EE' }}
           />
-          <label htmlFor="n390800-max-exp" style={{ fontWeight: 600 }}>
-            Max Exposure ₹:
-          </label>
-          <input
-            id="n390800-max-exp"
-            type="number"
-            step={50000}
-            min={1000}
-            value={maxExpInput}
-            onChange={(e) => setMaxExpInput(e.target.value)}
-            style={{ width: 110, padding: '5px 8px', borderRadius: 6, border: '1px solid #BBD7EE' }}
-          />
           <button
             type="button"
             className="x"
@@ -650,21 +632,9 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
             </div>
           </div>
           <div className="pos" style={{ background: '#FFFFFF', margin: 0 }}>
-            <span className="note">Realized Gross P&amp;L</span>
+            <span className="note">Realized P&amp;L</span>
             <div className={`num ${state.summary.total_realized_gross_pnl >= 0 ? 'up' : 'dn'}`} style={{ fontSize: 16, fontWeight: 700 }}>
               {formatInr(state.summary.total_realized_gross_pnl)}
-            </div>
-          </div>
-          <div className="pos" style={{ background: '#FFFFFF', margin: 0 }}>
-            <span className="note">Est. Charges (STT/GST/Brk)</span>
-            <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>
-              {formatInr(state.summary.total_estimated_charges)}
-            </div>
-          </div>
-          <div className="pos" style={{ background: '#FFFFFF', margin: 0 }}>
-            <span className="note">Realized Net P&amp;L</span>
-            <div className={`num ${state.summary.total_realized_net_pnl >= 0 ? 'up' : 'dn'}`} style={{ fontSize: 16, fontWeight: 700 }}>
-              {formatInr(state.summary.total_realized_net_pnl)}
             </div>
           </div>
           <div className="pos" style={{ background: '#FFFFFF', margin: 0 }}>
@@ -750,16 +720,14 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
                     <th>Qty</th>
                     <th>Avg Entry</th>
                     <th>Exit</th>
-                    <th>Gross P&amp;L</th>
-                    <th>Charges</th>
-                    <th>Net P&amp;L</th>
+                    <th>P&amp;L</th>
                     <th>Reason</th>
                   </tr>
                 </thead>
                 <tbody>
                   {state.history.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="note">
+                      <td colSpan={8} className="note">
                         No completed NIFTY 390 → 800 trades yet.
                       </td>
                     </tr>
@@ -772,9 +740,7 @@ export function Nifty390800Dashboard({ open, onClose }: Nifty390800DashboardProp
                         <td className="num">{h.total_qty}</td>
                         <td className="num">₹{formatPrice(h.weighted_avg_entry)}</td>
                         <td className="num">₹{formatPrice(h.exit_price)}</td>
-                        <td className={`num ${h.gross_pnl >= 0 ? 'up' : 'dn'}`}>{formatInr(h.gross_pnl)}</td>
-                        <td className="num">{formatInr(h.estimated_charges)}</td>
-                        <td className={`num ${h.net_pnl >= 0 ? 'up' : 'dn'}`}><b>{formatInr(h.net_pnl)}</b></td>
+                        <td className={`num ${h.gross_pnl >= 0 ? 'up' : 'dn'}`}><b>{formatInr(h.gross_pnl)}</b></td>
                         <td>{h.exit_reason}</td>
                       </tr>
                     ))
